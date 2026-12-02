@@ -1,8 +1,10 @@
 "use client";
 
 import { formatDistanceToNowStrict } from "date-fns";
-import { Award, Banknote, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, Sparkles, Tag, Trophy, Users, X, type LucideIcon } from "lucide-react";
+import { Award, Banknote, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+
+import { choral } from "@/lib/peak/words";
 
 import { usePolling, useEmbedApi } from "./useEmbedApi";
 
@@ -27,7 +29,7 @@ function BadgeIcon({ badge, className = "h-5 w-5" }: { badge: string; className?
 
 interface ManagerData {
   view: "manager"; tenantName: string; settings: Settings; rewards: Reward[];
-  members: { id: string; personId: string; name: string; streak: number; balance: number; badges: number }[];
+  members: { id: string; personId: string; name: string }[];
   pending: { id: string; rewardName: string; kind: string; points: number; amountPence: number | null; createdAt: string; member: { name: string } }[];
   recent: Entry[];
   approved: { id: string; rewardName: string; kind: "CASH_OUT" | "PERK"; amountPence: number | null; decidedAt: string; decidedBy: string | null; member: { name: string } }[];
@@ -105,13 +107,13 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900">{r.member.name}: {r.rewardName}</p>
-                  <p className="text-xs text-slate-500">{r.points} points{r.amountPence ? ` · pays ${pounds(r.amountPence)} through payroll` : ""} · {ago(r.createdAt)}</p>
+                  <p className="text-xs text-slate-500">{choral(r.points)}{r.amountPence ? ` · pays ${pounds(r.amountPence)} through payroll` : ""} · {ago(r.createdAt)}</p>
                 </div>
                 <div className="flex gap-2">
                   <button className={`${btn} bg-ink text-white hover:bg-slate-800`} disabled={!!busy} onClick={() => run(r.id, () => api(`/api/embed/peak/redemptions/${r.id}`, { decision: "approve" }), `Approved ${r.rewardName} for ${r.member.name}.`)}>
                     <Check className="h-4 w-4" />Approve
                   </button>
-                  <button className={`${btn} border border-slate-300 text-slate-700 hover:bg-slate-50`} disabled={!!busy} onClick={() => run(r.id, () => api(`/api/embed/peak/redemptions/${r.id}`, { decision: "decline" }), `Declined. ${r.member.name}'s points were returned.`)}>
+                  <button className={`${btn} border border-slate-300 text-slate-700 hover:bg-slate-50`} disabled={!!busy} onClick={() => run(r.id, () => api(`/api/embed/peak/redemptions/${r.id}`, { decision: "decline" }), `Declined. ${r.member.name}'s Chorals were returned.`)}>
                     <X className="h-4 w-4" />Decline
                   </button>
                 </div>
@@ -123,20 +125,15 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
 
       <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
         <section className={card}>
-          <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><Trophy className="h-4 w-4 text-brand-600" />Leaderboard</h2>
+          <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><Users className="h-4 w-4 text-brand-600" />Your team</h2>
+          <p className="px-4 pt-3 text-xs text-slate-500">Recognise anyone here. Peak never ranks people, and their Chorals are theirs: you don&apos;t see balances.</p>
           {data.members.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500">Points appear here as carers complete shifts and clock in on time.</p>
+            <p className="p-6 text-sm text-slate-500">Carers appear here as they complete shifts and clock in.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {data.members.map((m, i) => (
+              {data.members.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="w-5 text-right text-xs font-semibold text-slate-400">{i + 1}</span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">{m.name}</p>
-                      <p className="text-xs text-slate-500">{m.balance.toLocaleString("en-GB")} points{m.badges > 0 ? ` · ${m.badges} badge${m.badges === 1 ? "" : "s"}` : ""}{m.streak > 1 ? ` · ${m.streak} on time in a row` : ""}</p>
-                    </div>
-                  </div>
+                  <p className="min-w-0 truncate text-sm font-medium text-slate-900">{m.name}</p>
                   <div className="flex gap-1.5">
                     <button className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`} onClick={() => { setGiving({ memberId: m.id, kind: "PRAISE" }); setReason(""); }}><Heart className="h-3.5 w-3.5" />Praise</button>
                     <button className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`} onClick={() => { setGiving({ memberId: m.id, kind: "BADGE" }); setReason(""); setPoints("0"); }}><Medal className="h-3.5 w-3.5" />Badge</button>
@@ -156,13 +153,13 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
                 e.preventDefault();
                 if (giving.kind === "BADGE") {
                   const name = data.badgeTypes.find((b) => b.key === badge)?.name ?? "badge";
-                  void run("give", () => api("/api/embed/peak/badge", { memberId: giving.memberId, badge, note: reason, points: Number(points) || 0 }), `Gave ${givingTo.name} the ${name} badge${Number(points) > 0 ? ` and ${points} points` : ""}.`).then(() => setGiving(null));
+                  void run("give", () => api("/api/embed/peak/badge", { memberId: giving.memberId, badge, note: reason, points: Number(points) || 0 }), `Gave ${givingTo.name} the ${name} badge${Number(points) > 0 ? ` and ${choral(Number(points))}` : ""}.`).then(() => setGiving(null));
                   return;
                 }
-                void run("give", () => api("/api/embed/peak/award", { memberId: giving.memberId, kind: giving.kind, reason, points: giving.kind === "AWARD" ? Number(points) : undefined }), giving.kind === "PRAISE" ? `Praise sent to ${givingTo.name} (+${data.settings.praise}).` : `Gave ${givingTo.name} ${points} bonus points.`).then(() => setGiving(null));
+                void run("give", () => api("/api/embed/peak/award", { memberId: giving.memberId, kind: giving.kind, reason, points: giving.kind === "AWARD" ? Number(points) : undefined }), giving.kind === "PRAISE" ? `Praise sent to ${givingTo.name} (+${data.settings.praise}).` : `Gave ${givingTo.name} ${choral(Number(points))} as a bonus.`).then(() => setGiving(null));
               }}
             >
-              <p className="text-sm font-semibold">{giving.kind === "PRAISE" ? `Praise ${givingTo.name}` : giving.kind === "BADGE" ? `Give ${givingTo.name} a badge` : `Bonus points for ${givingTo.name}`}</p>
+              <p className="text-sm font-semibold">{giving.kind === "PRAISE" ? `Praise ${givingTo.name}` : giving.kind === "BADGE" ? `Give ${givingTo.name} a badge` : `Bonus Chorals for ${givingTo.name}`}</p>
               {giving.kind === "BADGE" ? (
                 <fieldset className="grid grid-cols-2 gap-2">
                   <legend className="sr-only">Badge</legend>
@@ -178,8 +175,8 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
               <label className="block text-xs font-medium text-slate-600">{giving.kind === "AWARD" ? "What's it for?" : "What did they do well?"}
                 <input value={reason} onChange={(e) => setReason(e.target.value)} required minLength={2} maxLength={200} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500" />
               </label>
-              {giving.kind === "PRAISE" ? <p className="text-xs text-slate-500">Praise gives {data.settings.praise} points.</p> : (
-                <label className="block text-xs font-medium text-slate-600">{giving.kind === "BADGE" ? "Bonus points (optional)" : "Points"}
+              {giving.kind === "PRAISE" ? <p className="text-xs text-slate-500">Praise gives {choral(data.settings.praise)}.</p> : (
+                <label className="block text-xs font-medium text-slate-600">{giving.kind === "BADGE" ? "Bonus Chorals (optional)" : "Chorals"}
                   <input type="number" min={giving.kind === "BADGE" ? 0 : 1} max={1000} value={points} onChange={(e) => setPoints(e.target.value)} className="mt-1 w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500" />
                 </label>
               )}
@@ -205,7 +202,7 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
           ) : null}
 
           <section className={card}>
-            <h2 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Recent points</h2>
+            <h2 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Recent Chorals</h2>
             {data.recent.length === 0 ? <p className="p-6 text-sm text-slate-500">Nothing yet.</p> : (
               <ul className="divide-y divide-slate-100">
                 {data.recent.map((e) => (
@@ -234,8 +231,8 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
           ) : null}
 
           <section className={`${card} p-4 text-xs leading-relaxed text-slate-500`}>
-            <p className="font-semibold text-slate-700">How points are earned</p>
-            <p className="mt-1">{data.settings.shift} per completed shift, {data.settings.onTime} for clocking in on time{data.settings.streakEvery > 0 ? `, ${data.settings.streakBonus} bonus every ${data.settings.streakEvery} on time in a row` : ""}, {data.settings.praise} for praise. 100 points cash out at {pounds(100 * data.settings.pointValuePence)}.</p>
+            <p className="font-semibold text-slate-700">How Chorals are earned</p>
+            <p className="mt-1">{data.settings.shift} per completed shift, {data.settings.onTime} for clocking in on time{data.settings.streakEvery > 0 ? `, ${data.settings.streakBonus} bonus every ${data.settings.streakEvery} on time in a row` : ""}, {data.settings.praise} for praise. 100 Chorals cash out at {pounds(100 * data.settings.pointValuePence)}.</p>
           </section>
         </div>
       </div>
@@ -268,8 +265,8 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
         <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-brand-500/20 blur-2xl" />
         <p className="font-mono text-[11px] uppercase tracking-wider text-white/50">Peak · {data.tenantName}</p>
         <p className="mt-3 font-mono text-4xl font-bold tabular-nums">{pounds(data.me.valuePence)}</p>
-        <p className="mt-1 font-mono text-sm text-white/70">{data.me.balance.toLocaleString("en-GB")} points</p>
-        <a href="#rewards" className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-white/90"><Gift className="h-4 w-4" />Use your points</a>
+        <p className="mt-1 font-mono text-sm text-white/70">{choral(data.me.balance)}</p>
+        <a href="#rewards" className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-white/90"><Gift className="h-4 w-4" />Use your Chorals</a>
       </section>
       <section className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><Flame className="h-5 w-5" /></span>
@@ -277,8 +274,8 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
           <p className="text-sm font-semibold text-amber-950">{data.me.streak > 0 ? `${data.me.streak} on-time clock-in${data.me.streak === 1 ? "" : "s"} in a row` : "Start an on-time streak"}</p>
           <p className="text-xs text-amber-800">
             {data.settings.streakEvery > 0
-              ? `Every ${data.settings.streakEvery} in a row earns a ${data.settings.streakBonus}-point bonus${data.me.streak > 0 ? `. ${data.settings.streakEvery - (data.me.streak % data.settings.streakEvery)} to go.` : "."}`
-              : `Clocking in on time earns ${data.settings.onTime} points.`}
+              ? `Every ${data.settings.streakEvery} in a row earns a ${data.settings.streakBonus}-Choral bonus${data.me.streak > 0 ? `. ${data.settings.streakEvery - (data.me.streak % data.settings.streakEvery)} to go.` : "."}`
+              : `Clocking in on time earns ${choral(data.settings.onTime)}.`}
           </p>
         </div>
       </section>
@@ -291,7 +288,7 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
             const short = r.cost - data.me.balance;
             return (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0"><p className="text-sm font-medium text-slate-900">{r.name}</p><p className="text-xs text-slate-500">{r.cost.toLocaleString("en-GB")} points{r.description ? ` · ${r.description}` : ""}</p></div>
+                <div className="min-w-0"><p className="text-sm font-medium text-slate-900">{r.name}</p><p className="text-xs text-slate-500">{choral(r.cost)}{r.description ? ` · ${r.description}` : ""}</p></div>
                 <button className={`${btn} ${short <= 0 ? "bg-ink text-white hover:bg-slate-800" : "border border-slate-200 text-slate-400"}`} disabled={short > 0 || !!busy} onClick={() => redeem(r)}>
                   {short > 0 ? `${short.toLocaleString("en-GB")} to go` : "Redeem"}
                 </button>
@@ -382,7 +379,7 @@ function Offers({ offers, api, refresh }: { offers: Offer[]; api: Api; refresh: 
   return (
     <section className={card}>
       <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><Tag className="h-4 w-4 text-brand-600" />Perks for you</h2>
-      <p className="px-4 pt-3 text-xs text-slate-500">From Aultrum&apos;s partners, for everyone on Peak. They don&apos;t use your points.</p>
+      <p className="px-4 pt-3 text-xs text-slate-500">From Aultrum&apos;s partners, for everyone on Peak. They don&apos;t use your Chorals.</p>
       {error ? <div className="px-4 pt-3"><Notice message={error} /></div> : null}
       <ul className="grid gap-3 p-4 sm:grid-cols-2">
         {offers.map((o) => (

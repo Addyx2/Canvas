@@ -20,7 +20,7 @@ export default async function PeoplePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="People" description="Carers, client contacts and anyone else you work with. Gateway greets them by name when they call or text, and carers earn Peak points." />
+      <PageHeader title="People" description="Carers, client contacts and anyone else you work with. Gateway greets them by name when they call or text, and carers earn Peak Chorals." />
       <Card className="p-5"><PersonForm /></Card>
       {people.length === 0 ? (
         <EmptyState title="No one added yet" description="Add your carers and the contacts who call you most." />

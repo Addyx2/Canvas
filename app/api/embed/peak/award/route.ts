@@ -19,7 +19,7 @@ const schema = z.object({
 export async function POST(request: Request) {
   const ctx = await authorizeEmbed(request, "peak");
   if (!ctx) return embedDenied();
-  if (!isManager(ctx.claims)) return embedJson(ctx, { error: "Only managers can give points." }, 403);
+  if (!isManager(ctx.claims)) return embedJson(ctx, { error: "Only managers can give Chorals." }, 403);
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return embedJson(ctx, { error: parsed.error.issues[0]?.message ?? "Check the details" }, 400);
   const member = await prisma.peakMember.findFirst({ where: { id: parsed.data.memberId, installationId: ctx.installation.id } });
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
   const settings = readPeakSettings(ctx.installation.settings);
   const points = parsed.data.kind === "PRAISE" ? settings.praise : parsed.data.points;
-  if (!points) return embedJson(ctx, { error: "Enter how many points" }, 400);
+  if (!points) return embedJson(ctx, { error: "Enter how many Chorals" }, 400);
   await addEntry({
     installationId: ctx.installation.id,
     memberId: member.id,

@@ -34,9 +34,9 @@ export default async function DashboardPage() {
 
   const steps = [
     { done: !!gateway, label: "Switch on Gateway", detail: "It answers calls, texts and web chat, and takes enquiries and messages for you.", href: "/gateway" },
-    { done: !!peak, label: "Switch on Peak", detail: "Points, praise and rewards for your carers.", href: "/peak" },
-    { done: people > 0, label: "Add your people", detail: "Carers and contacts, so Gateway knows who's calling and carers can earn points.", href: "/people" },
-    ...(user.role === "ADMIN" ? [{ done: team > 1, label: "Invite your team", detail: "Colleagues run the inbox with you; carers sign in to see their points.", href: "/team" }] : []),
+    { done: !!peak, label: "Switch on Peak", detail: "Chorals, praise and rewards for your carers.", href: "/peak" },
+    { done: people > 0, label: "Add your people", detail: "Carers and contacts, so Gateway knows who's calling and carers can earn Chorals.", href: "/people" },
+    ...(user.role === "ADMIN" ? [{ done: team > 1, label: "Invite your team", detail: "Colleagues run the inbox with you; carers sign in to see their Chorals.", href: "/team" }] : []),
   ];
 
   const cards = [
@@ -58,7 +58,7 @@ export default async function DashboardPage() {
       href: "/peak",
       on: !!peak,
       lines: peak ? [{ value: pendingRewards, label: `reward${pendingRewards === 1 ? "" : "s"} to approve`, alert: pendingRewards > 0 }] : [],
-      off: "Recognition that pays: carers earn points and ask for rewards you approve.",
+      off: "Recognition that pays: carers earn Chorals and ask for rewards you approve.",
     },
   ];
 

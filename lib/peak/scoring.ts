@@ -49,7 +49,7 @@ export async function scorePeakEvent(installation: Installation, type: string, d
       }
       if (!onTime) {
         await prisma.peakMember.update({ where: { id: member.id }, data: { streak: 0 } });
-        return { scored, ignored: "Late, so no points and the streak resets" };
+        return { scored, ignored: "Late, so no Chorals and the streak resets" };
       }
       await add("ON_TIME", settings.onTime, "Clocked in on time", shiftId ? `clock:${shiftId}` : undefined);
       const { streak } = await prisma.peakMember.update({ where: { id: member.id }, data: { streak: { increment: 1 } } });

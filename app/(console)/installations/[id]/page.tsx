@@ -112,9 +112,9 @@ async function PeakSettings({ installationId, settings, isAdmin }: { installatio
   return (
     <>
       <Card className="space-y-4 p-5">
-        <h2 className="font-display text-lg font-semibold">Points</h2>
+        <h2 className="font-display text-lg font-semibold">Chorals</h2>
         <p className="text-sm text-slate-600">Your system sends completed shifts, clock-ins and praise; Peak scores them with these rules.</p>
-        {isAdmin ? <PeakSettingsForm id={installationId} values={s} /> : <p className="text-sm text-slate-500">Only admins can change the points.</p>}
+        {isAdmin ? <PeakSettingsForm id={installationId} values={s} /> : <p className="text-sm text-slate-500">Only admins can change how Chorals are earned.</p>}
       </Card>
       <Card className="space-y-4 p-5">
         <h2 className="font-display text-lg font-semibold">Rewards</h2>
