@@ -1,16 +1,17 @@
 "use client";
 
 import { formatDistanceToNowStrict } from "date-fns";
-import { Award, Banknote, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
+import { Award, Banknote, Car, Fuel, Gem, Palmtree, Zap, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { gemCategoryLabel, tradeable } from "@/lib/peak/gem-categories";
 import { choral } from "@/lib/peak/words";
 
 import { usePolling, useEmbedApi } from "./useEmbedApi";
 
 type Kind = "SHIFT" | "ON_TIME" | "STREAK" | "PRAISE" | "AWARD" | "RECOGNITION" | "REDEMPTION" | "REVERSAL";
 interface Entry { id: string; kind: Kind; points: number; reason: string; byName: string | null; createdAt: string; member?: { name: string } }
-interface Reward { id: string; name: string; description: string; kind: "CASH_OUT" | "PERK"; cost: number }
+interface Reward { id: string; name: string; description: string; kind: "CASH_OUT" | "PERK" | "GEM"; cost: number; category: string | null; sponsor: string | null; valuePence: number | null }
 interface Settings { pointValuePence: number; praise: number; recognition: number; shift: number; onTime: number; streakEvery: number; streakBonus: number }
 interface Badge { id: string; badge: string; name: string; note: string; byName: string; points: number; createdAt: string; member?: { name: string } }
 interface BadgeType { key: string; name: string; meaning: string }
@@ -22,6 +23,12 @@ const BADGE_ICON: Record<string, LucideIcon> = {
 };
 const CATEGORY: Record<string, string> = { training: "Training", wellbeing: "Wellbeing", money: "Money", shopping: "Shopping", other: "Other" };
 
+const GEM_ICON: Record<string, LucideIcon> = { holiday: Palmtree, car_insurance: Car, energy: Zap, fuel: Fuel };
+function GemIcon({ category, className = "h-5 w-5" }: { category: string | null; className?: string }) {
+  const Icon = (category && GEM_ICON[category]) || Gem;
+  return <Icon className={className} aria-hidden />;
+}
+
 function BadgeIcon({ badge, className = "h-5 w-5" }: { badge: string; className?: string }) {
   const Icon = BADGE_ICON[badge] ?? Medal;
   return <Icon className={className} aria-hidden="true" />;
@@ -32,7 +39,7 @@ interface ManagerData {
   members: { id: string; personId: string; name: string }[];
   pending: { id: string; rewardName: string; kind: string; points: number; amountPence: number | null; createdAt: string; member: { name: string } }[];
   recent: Entry[];
-  approved: { id: string; rewardName: string; kind: "CASH_OUT" | "PERK"; amountPence: number | null; decidedAt: string; decidedBy: string | null; member: { name: string } }[];
+  approved: { id: string; rewardName: string; kind: "CASH_OUT" | "PERK" | "GEM"; amountPence: number | null; decidedAt: string; decidedBy: string | null; member: { name: string } }[];
   paidBySystem: boolean;
   badges: Badge[];
   badgeTypes: BadgeType[];
@@ -41,7 +48,7 @@ interface MemberData {
   view: "member"; tenantName: string; settings: Settings; rewards: Reward[];
   me: { name: string; balance: number; streak: number; valuePence: number };
   entries: Entry[];
-  redemptions: { id: string; rewardName: string; points: number; amountPence: number | null; status: "PENDING" | "APPROVED" | "DECLINED"; createdAt: string; note: string | null }[];
+  redemptions: { id: string; rewardName: string; kind: "CASH_OUT" | "PERK" | "GEM"; points: number; amountPence: number | null; valuePence: number | null; status: "PENDING" | "APPROVED" | "DECLINED"; createdAt: string; decidedBy: string | null; note: string | null }[];
   badges: Badge[];
   offers: Offer[];
   team: { id: string; name: string }[];
@@ -74,7 +81,9 @@ type Api = ReturnType<typeof useEmbedApi>;
 function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: "red" | "green" } | null>(null);
-  const [giving, setGiving] = useState<{ memberId: string; kind: "PRAISE" | "AWARD" | "BADGE" } | null>(null);
+  const [giving, setGiving] = useState<{ memberId: string; kind: "PRAISE" | "AWARD" | "BADGE" | "GEM" } | null>(null);
+  const gems = data.rewards.filter((r) => r.kind === "GEM");
+  const [gemId, setGemId] = useState(gems[0]?.id ?? "");
   const [badge, setBadge] = useState(data.badgeTypes[0]?.key ?? "");
   const [reason, setReason] = useState("");
   const [points, setPoints] = useState("25");
@@ -140,6 +149,7 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
                     <button className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`} onClick={() => { setGiving({ memberId: m.id, kind: "PRAISE" }); setReason(""); }}><Heart className="h-3.5 w-3.5" />Praise</button>
                     <button className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`} onClick={() => { setGiving({ memberId: m.id, kind: "BADGE" }); setReason(""); setPoints("0"); }}><Medal className="h-3.5 w-3.5" />Badge</button>
                     <button className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`} onClick={() => { setGiving({ memberId: m.id, kind: "AWARD" }); setReason(""); setPoints("25"); }}><Award className="h-3.5 w-3.5" />Bonus</button>
+                    {gems.length > 0 ? <button className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`} onClick={() => { setGiving({ memberId: m.id, kind: "GEM" }); setReason(""); setGemId(gems[0]!.id); }}><Gem className="h-3.5 w-3.5" />Gem</button> : null}
                   </div>
                 </li>
               ))}
@@ -153,6 +163,11 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
               className={`${card} space-y-3 p-4`}
               onSubmit={(e) => {
                 e.preventDefault();
+                if (giving.kind === "GEM") {
+                  const gem = gems.find((g) => g.id === gemId);
+                  void run("give", () => api("/api/embed/peak/gems", { memberId: giving.memberId, rewardId: gemId, note: reason || undefined }), `Gave ${givingTo.name} ${gem?.name ?? "a Gem"}. Arrange it with them.`).then(() => setGiving(null));
+                  return;
+                }
                 if (giving.kind === "BADGE") {
                   const name = data.badgeTypes.find((b) => b.key === badge)?.name ?? "badge";
                   void run("give", () => api("/api/embed/peak/badge", { memberId: giving.memberId, badge, note: reason, points: Number(points) || 0 }), `Gave ${givingTo.name} the ${name} badge${Number(points) > 0 ? ` and ${choral(Number(points))}` : ""}.`).then(() => setGiving(null));
@@ -161,7 +176,7 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
                 void run("give", () => api("/api/embed/peak/award", { memberId: giving.memberId, kind: giving.kind, reason, points: giving.kind === "AWARD" ? Number(points) : undefined }), giving.kind === "PRAISE" ? `Praise sent to ${givingTo.name} (+${data.settings.praise}).` : `Gave ${givingTo.name} ${choral(Number(points))} as a bonus.`).then(() => setGiving(null));
               }}
             >
-              <p className="text-sm font-semibold">{giving.kind === "PRAISE" ? `Praise ${givingTo.name}` : giving.kind === "BADGE" ? `Give ${givingTo.name} a badge` : `Bonus Chorals for ${givingTo.name}`}</p>
+              <p className="text-sm font-semibold">{giving.kind === "PRAISE" ? `Praise ${givingTo.name}` : giving.kind === "BADGE" ? `Give ${givingTo.name} a badge` : giving.kind === "GEM" ? `Give ${givingTo.name} a Gem` : `Bonus Chorals for ${givingTo.name}`}</p>
               {giving.kind === "BADGE" ? (
                 <fieldset className="grid grid-cols-2 gap-2">
                   <legend className="sr-only">Badge</legend>
@@ -174,10 +189,22 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
                   ))}
                 </fieldset>
               ) : null}
-              <label className="block text-xs font-medium text-slate-600">{giving.kind === "AWARD" ? "What's it for?" : "What did they do well?"}
-                <input value={reason} onChange={(e) => setReason(e.target.value)} required minLength={2} maxLength={200} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500" />
+              {giving.kind === "GEM" ? (
+                <fieldset className="grid gap-2">
+                  <legend className="sr-only">Gem</legend>
+                  {gems.map((g) => (
+                    <label key={g.id} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2 text-xs ${gemId === g.id ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:bg-slate-50"}`}>
+                      <input type="radio" name="gem" value={g.id} checked={gemId === g.id} onChange={() => setGemId(g.id)} className="sr-only" />
+                      <GemIcon category={g.category} className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+                      <span><span className="block font-semibold text-slate-800">{g.name}</span><span className="text-slate-500">{[gemCategoryLabel(g.category), g.valuePence ? `about ${pounds(g.valuePence)}` : null, g.sponsor ? `from ${g.sponsor}` : null].filter(Boolean).join(" · ")}</span></span>
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
+              <label className="block text-xs font-medium text-slate-600">{giving.kind === "AWARD" ? "What's it for?" : giving.kind === "GEM" ? "A note for them (optional)" : "What did they do well?"}
+                <input value={reason} onChange={(e) => setReason(e.target.value)} required={giving.kind !== "GEM"} minLength={giving.kind === "GEM" ? 0 : 2} maxLength={200} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500" />
               </label>
-              {giving.kind === "PRAISE" ? <p className="text-xs text-slate-500">Praise gives {choral(data.settings.praise)}.</p> : (
+              {giving.kind === "GEM" ? <p className="text-xs text-slate-500">Given outright: no Chorals are spent. Arrange the Gem with them.</p> : giving.kind === "PRAISE" ? <p className="text-xs text-slate-500">Praise gives {choral(data.settings.praise)}.</p> : (
                 <label className="block text-xs font-medium text-slate-600">{giving.kind === "BADGE" ? "Bonus Chorals (optional)" : "Chorals"}
                   <input type="number" min={giving.kind === "BADGE" ? 0 : 1} max={1000} value={points} onChange={(e) => setPoints(e.target.value)} className="mt-1 w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500" />
                 </label>
@@ -220,7 +247,7 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
           {data.approved.length > 0 ? (
             <section className={card}>
               <h2 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Recently approved</h2>
-              <p className="px-4 pt-3 text-xs text-slate-500">{data.paidBySystem ? "Cash-outs were sent to your system to pay through payroll." : "Cash-outs appear under Cash-outs to pay. Give perks by hand."}</p>
+              <p className="px-4 pt-3 text-xs text-slate-500">{data.paidBySystem ? "Cash-outs were sent to your system to pay through payroll." : "Cash-outs appear under Cash-outs to pay. Give perks and Gems by hand."}</p>
               <ul className="divide-y divide-slate-100">
                 {data.approved.map((r) => (
                   <li key={r.id} className="flex items-start justify-between gap-3 px-4 py-2.5 text-sm">
@@ -286,7 +313,7 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
       <section id="rewards" className={`${card} scroll-mt-4`}>
         <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><Gift className="h-4 w-4 text-brand-600" />Rewards</h2>
         <ul className="divide-y divide-slate-100">
-          {data.rewards.map((r) => {
+          {data.rewards.filter((r) => r.kind !== "GEM").map((r) => {
             const short = r.cost - data.me.balance;
             return (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -299,6 +326,8 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
           })}
         </ul>
       </section>
+
+      <Gems data={data} busy={busy} redeem={redeem} />
 
       <BadgeShelf badges={data.badges} />
 
@@ -334,6 +363,51 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
         )}
       </section>
     </div>
+  );
+}
+
+/** Peak Gems: bigger treats, traded for Chorals or given outright by a manager. */
+function Gems({ data, busy, redeem }: { data: MemberData; busy: string | null; redeem: (r: Reward) => Promise<void> }) {
+  const gems = data.rewards.filter((r) => r.kind === "GEM");
+  const mine = data.redemptions.filter((r) => r.kind === "GEM" && r.status === "APPROVED");
+  if (gems.length === 0 && mine.length === 0) return null;
+  return (
+    <section className={card}>
+      <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><Gem className="h-4 w-4 text-brand-600" />Peak Gems</h2>
+      {mine.length > 0 ? (
+        <ul className="grid gap-3 border-b border-slate-100 p-4 sm:grid-cols-2">
+          {mine.map((g) => (
+            <li key={g.id} className="rounded-xl bg-gradient-to-br from-brand-600 to-brand-800 p-3 text-white">
+              <p className="text-sm font-semibold">{g.rewardName}</p>
+              <p className="text-xs text-white/80">{g.points > 0 ? `Traded for ${choral(g.points)}` : `From ${g.decidedBy ?? data.tenantName}`} · {ago(g.createdAt)}</p>
+              {g.note ? <p className="mt-1 text-xs text-white/90">“{g.note}”</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <ul className="divide-y divide-slate-100">
+        {gems.map((g) => {
+          const short = g.cost - data.me.balance;
+          return (
+            <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="flex min-w-0 gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><GemIcon category={g.category} className="h-4 w-4" /></span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-900">{g.name}</p>
+                  <p className="text-xs text-slate-500">{[gemCategoryLabel(g.category), g.sponsor ? `sponsored by ${g.sponsor}` : null, g.description || null].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-slate-500">{tradeable(g) ? choral(g.cost) : `Given by ${data.tenantName}`}</p>
+                </div>
+              </div>
+              {tradeable(g) ? (
+                <button className={`${btn} ${short <= 0 ? "bg-ink text-white hover:bg-slate-800" : "border border-slate-200 text-slate-400"}`} disabled={short > 0 || !!busy} onClick={() => redeem(g)}>
+                  {short > 0 ? `${short.toLocaleString("en-GB")} to go` : "Trade"}
+                </button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

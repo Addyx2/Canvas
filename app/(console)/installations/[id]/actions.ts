@@ -14,6 +14,7 @@ import { gatewaySettingsSchema, readGatewaySettings, twilioCredentials } from "@
 import { allowanceCheckout } from "@/lib/allowance";
 import { provisionGatewayNumber } from "@/lib/gateway/number";
 import { connectNumber } from "@/lib/gateway/twilio";
+import { GEM_CATEGORIES } from "@/lib/peak/gems";
 import { peakSettingsSchema } from "@/lib/peak/settings";
 import { seal } from "@/lib/seal";
 import { appUrl } from "@/lib/utils";
@@ -108,6 +109,39 @@ export async function addRewardAction(_prev: FormState, formData: FormData): Pro
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the reward" };
   await prisma.peakReward.create({ data: { ...parsed.data, installationId: installation.id } });
   await recordAudit(user, { action: "peak.reward", summary: `Added the Peak reward "${parsed.data.name}" for ${installation.tenantName}` });
+  revalidatePath(`/installations/${installation.id}`);
+  return { ok: true };
+}
+
+const gemSchema = z.object({
+  name: z.string().trim().min(2, "Name the Gem").max(80),
+  description: z.string().trim().max(200).default(""),
+  category: z.enum(Object.keys(GEM_CATEGORIES) as [keyof typeof GEM_CATEGORIES]),
+  sponsor: z.string().trim().max(80).optional().transform((v) => v || null),
+  /** 0 means it's only issued by a manager, never traded. */
+  cost: z.coerce.number().int().min(0).max(10_000_000),
+  value: z.union([z.literal(""), z.coerce.number().min(0).max(100_000)]).optional(),
+});
+
+/** Peak Gems: bigger treats, traded for Chorals or issued outright. */
+export async function addGemAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireAdmin();
+  const installation = await ownedInstallation(user.organizationId, String(formData.get("id") ?? ""), "peak");
+  if (!installation) return { error: "Installation not found" };
+  const parsed = gemSchema.safeParse({
+    name: formData.get("name"),
+    description: formData.get("description") ?? "",
+    category: formData.get("category"),
+    sponsor: formData.get("sponsor") ?? "",
+    cost: formData.get("cost") || 0,
+    value: formData.get("value") ?? "",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the Gem" };
+  const { value, ...gem } = parsed.data;
+  await prisma.peakReward.create({
+    data: { ...gem, kind: "GEM", valuePence: typeof value === "number" ? Math.round(value * 100) : null, installationId: installation.id },
+  });
+  await recordAudit(user, { action: "peak.reward", summary: `Added the Peak Gem "${gem.name}" for ${installation.tenantName}` });
   revalidatePath(`/installations/${installation.id}`);
   return { ok: true };
 }

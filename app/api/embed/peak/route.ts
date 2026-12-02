@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   const rewards = await prisma.peakReward.findMany({
     where: { installationId: installation.id, active: true },
     orderBy: { cost: "asc" },
-    select: { id: true, name: true, description: true, kind: true, cost: true },
+    select: { id: true, name: true, description: true, kind: true, cost: true, category: true, sponsor: true, valuePence: true },
   });
 
   if (!isManager(claims)) {
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
         where: { memberId: member.id },
         orderBy: { createdAt: "desc" },
         take: 10,
-        select: { id: true, rewardName: true, points: true, amountPence: true, status: true, createdAt: true, note: true },
+        select: { id: true, rewardName: true, kind: true, points: true, amountPence: true, valuePence: true, status: true, createdAt: true, decidedBy: true, note: true },
       }),
       prisma.peakBadge.findMany({ where: { memberId: member.id }, orderBy: { createdAt: "desc" }, take: 50, select: badgeSelect }),
       // Aultrum's partner offers are open to every carer on Peak.
