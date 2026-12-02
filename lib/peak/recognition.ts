@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 
 import { BADGES, badgeType } from "./badges";
 import { addEntry } from "./ledger";
+import { checkMilestones } from "./milestones";
 
 export const recognitionSchema = z.object({
   memberId: z.string().min(1),
@@ -37,5 +38,6 @@ export async function recognise(input: { installationId: string; memberId: strin
   if (input.chorals > 0) {
     await addEntry({ installationId: input.installationId, memberId: member.id, kind: "RECOGNITION", points: input.chorals, reason: `${type.name} from ${input.fromName}: “${input.note}”`, byName: input.fromName });
   }
+  await checkMilestones(input.installationId, member.id);
   return { name: member.name, badge: type.name, chorals: input.chorals };
 }

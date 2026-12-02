@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDistanceToNowStrict } from "date-fns";
-import { Award, Banknote, Car, Fuel, Gem, Palmtree, Zap, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, ShoppingBag, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
+import { Award, Banknote, CalendarHeart, Car, Footprints, Mountain, Fuel, Gem, Palmtree, Zap, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, ShoppingBag, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { CASHBACK_STATUS, ratePercent, type CashbackState } from "@/lib/peak/cashback-rules";
@@ -10,7 +10,7 @@ import { choral } from "@/lib/peak/words";
 
 import { usePolling, useEmbedApi } from "./useEmbedApi";
 
-type Kind = "SHIFT" | "ON_TIME" | "STREAK" | "PRAISE" | "AWARD" | "RECOGNITION" | "REDEMPTION" | "REVERSAL";
+type Kind = "SHIFT" | "ON_TIME" | "STREAK" | "PRAISE" | "AWARD" | "RECOGNITION" | "MILESTONE" | "REDEMPTION" | "REVERSAL";
 interface Entry { id: string; kind: Kind; points: number; reason: string; byName: string | null; createdAt: string; member?: { name: string } }
 interface Reward { id: string; name: string; description: string; kind: "CASH_OUT" | "PERK" | "GEM"; cost: number; category: string | null; sponsor: string | null; valuePence: number | null }
 interface Settings { pointValuePence: number; praise: number; recognition: number; shift: number; onTime: number; streakEvery: number; streakBonus: number }
@@ -54,6 +54,7 @@ interface MemberData {
   offers: Offer[];
   team: { id: string; name: string }[];
   badgeTypes: BadgeType[];
+  milestones: { list: { id: string; key: string; title: string; points: number; achievedAt: string }[]; shifts: number; nextShifts: number | null; startedAt: string | null };
   cashback: {
     stores: { id: string; name: string; description: string; rateBps: number; url: string | null }[];
     purchases: { id: string; cashbackPence: number; spendPence: number; purchasedAt: string; status: CashbackState; partner: { name: string } }[];
@@ -333,6 +334,8 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
         </ul>
       </section>
 
+      <Milestones milestones={data.milestones} />
+
       <Gems data={data} busy={busy} redeem={redeem} />
 
       <BadgeShelf badges={data.badges} />
@@ -371,6 +374,41 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
         )}
       </section>
     </div>
+  );
+}
+
+const MILESTONE_ICON: Record<string, LucideIcon> = { shifts: Footprints, streak: Flame, praise: Heart, recognition: HeartHandshake, years: CalendarHeart, check: GraduationCap };
+
+/** Peak Milestones: moments in their working life, each kept once. */
+function Milestones({ milestones }: { milestones: MemberData["milestones"] }) {
+  const { list, shifts, nextShifts } = milestones;
+  const toGo = nextShifts ? nextShifts - shifts : null;
+  return (
+    <section className={card}>
+      <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><Mountain className="h-4 w-4 text-brand-600" />Milestones{list.length > 0 ? <span className="rounded-full bg-brand-50 px-2 text-xs text-brand-700">{list.length}</span> : null}</h2>
+      {toGo ? (
+        <div className="border-b border-slate-100 px-4 py-3">
+          <div className="flex items-baseline justify-between text-xs"><span className="font-medium text-slate-700">Next: your {nextShifts!.toLocaleString("en-GB")}{nextShifts === 1 ? "st" : "th"} visit</span><span className="text-slate-500">{toGo.toLocaleString("en-GB")} to go</span></div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, Math.round((shifts / nextShifts!) * 100))}%` }} /></div>
+        </div>
+      ) : null}
+      {list.length === 0 ? (
+        <p className="p-6 text-sm text-slate-500">Your first visit, on-time streaks, courses completed and years with the team appear here.</p>
+      ) : (
+        <ol className="space-y-0 p-4">
+          {list.map((m, i) => {
+            const Icon = MILESTONE_ICON[m.key.split(":")[0]!] ?? Mountain;
+            return (
+              <li key={m.id} className="relative flex gap-3 pb-4 last:pb-0">
+                {i < list.length - 1 ? <span className="absolute left-4 top-8 h-[calc(100%-2rem)] w-px bg-slate-200" aria-hidden /> : null}
+                <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700"><Icon className="h-4 w-4" aria-hidden /></span>
+                <div className="min-w-0 pt-1"><p className="text-sm font-medium text-slate-900">{m.title}{m.points > 0 ? <span className="ml-1.5 text-xs font-medium text-emerald-700">+{m.points}</span> : null}</p><p className="text-xs text-slate-500">{ago(m.achievedAt)}</p></div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
   );
 }
 

@@ -88,6 +88,7 @@ export function PeakSettingsForm({ id, values }: { id: string; values: Record<st
         {field("graceMinutes", "Grace period (minutes)", "Still counts as on time")}
         {field("praise", "Praise")}
         {field("recognition", "Co-worker recognition")}
+        {field("milestone", "Each milestone")}
         {field("streakEvery", "Streak every", "On-time clock-ins in a row; 0 turns streaks off")}
         {field("streakBonus", "Streak bonus")}
         {field("pointValuePence", "Pence per point", "1 means 100 points cash out at £1")}
