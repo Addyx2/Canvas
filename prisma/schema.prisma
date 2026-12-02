@@ -179,6 +179,9 @@ enum PeakEntryKind {
 enum PeakRewardKind {
   CASH_OUT // paid through the platform's payroll
   PERK
+  /// Peak Gems: bigger treats (a sponsored holiday, car insurance paid off,
+  /// gas and energy bills). Traded for Chorals, or issued outright by a manager.
+  GEM
 }
 
 enum PeakRedemptionStatus {
@@ -234,7 +237,14 @@ model PeakReward {
   name           String
   description    String         @default("")
   kind           PeakRewardKind
+  /// In Chorals. 0 on a Gem means it's only issued by a manager, never traded.
   cost           Int
+  /// GEM only: holiday, car_insurance, energy, fuel or other (lib/peak/gems.ts).
+  category       String?
+  /// GEM only: who pays for it, if a sponsor or partner does.
+  sponsor        String?
+  /// GEM only: roughly what it's worth, for the organisation's records (benefits can be taxable).
+  valuePence     Int?
   active         Boolean        @default(true)
   createdAt      DateTime       @default(now())
 
@@ -252,6 +262,8 @@ model PeakRedemption {
   points         Int
   /// CASH_OUT only: what the platform pays through payroll.
   amountPence    Int?
+  /// GEM only: what the Gem was worth when given.
+  valuePence     Int?
   /// CASH_OUT only, when no connected system pays it: when a manager marked
   /// it as paid through their own payroll, and who.
   paidAt         DateTime?

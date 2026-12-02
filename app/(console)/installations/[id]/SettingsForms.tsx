@@ -4,7 +4,9 @@ import { useActionState } from "react";
 
 import { buttonClass, inputClass, labelClass } from "@/components/ui";
 
-import { addRewardAction, saveGatewaySettingsAction, savePeakSettingsAction, type FormState } from "./actions";
+import { GEM_CATEGORIES } from "@/lib/peak/gem-categories";
+
+import { addGemAction, addRewardAction, saveGatewaySettingsAction, savePeakSettingsAction, type FormState } from "./actions";
 
 function Result({ state, saved = "Saved." }: { state: FormState; saved?: string }) {
   if (state.error) return <p role="alert" className="text-sm text-red-700">{state.error}</p>;
@@ -108,6 +110,29 @@ export function AddRewardForm({ id }: { id: string }) {
       <label className={labelClass}>Chorals<input name="cost" type="number" min={1} required className={`${inputClass} mt-1`} /></label>
       <button type="submit" disabled={pending} className={buttonClass}>Add</button>
       <div className="sm:col-span-5"><Result state={state} saved="Reward added." /></div>
+    </form>
+  );
+}
+
+export function AddGemForm({ id }: { id: string }) {
+  const [state, action, pending] = useActionState(addGemAction, {});
+  return (
+    <form action={action} className="grid gap-3 sm:grid-cols-3 sm:items-end">
+      <input type="hidden" name="id" value={id} />
+      <label className={labelClass}>Gem<input name="name" required maxLength={80} placeholder="A week in Cornwall" className={`${inputClass} mt-1`} /></label>
+      <label className={labelClass}>Kind
+        <select name="category" className={`${inputClass} mt-1`} defaultValue="holiday">
+          {Object.entries(GEM_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </label>
+      <label className={labelClass}>Sponsor<input name="sponsor" maxLength={80} placeholder="Optional" className={`${inputClass} mt-1`} /></label>
+      <label className={labelClass}>Description<input name="description" maxLength={200} placeholder="Optional" className={`${inputClass} mt-1`} /></label>
+      <label className={labelClass}>Chorals to trade<input name="cost" type="number" min={0} placeholder="0 = issued only" className={`${inputClass} mt-1`} /></label>
+      <label className={labelClass}>Worth about £<input name="value" type="number" min={0} step="0.01" placeholder="Optional" className={`${inputClass} mt-1`} /></label>
+      <div className="flex items-center gap-3 sm:col-span-3">
+        <button type="submit" disabled={pending} className={buttonClass}>Add Gem</button>
+        <Result state={state} saved="Gem added." />
+      </div>
     </form>
   );
 }

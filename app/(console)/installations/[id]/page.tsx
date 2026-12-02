@@ -8,12 +8,13 @@ import { aiAvailable } from "@/lib/gateway/agent";
 import { readGatewaySettings } from "@/lib/gateway/settings";
 import { findModule } from "@/lib/modules";
 import { ensureRewards } from "@/lib/peak/ledger";
+import { gemCategoryLabel } from "@/lib/peak/gems";
 import { formatPence, readPeakSettings } from "@/lib/peak/settings";
 import { appUrl } from "@/lib/utils";
 
 import { toggleRewardAction } from "./actions";
 import { GatewayBilling } from "./GatewayBilling";
-import { AddRewardForm, GatewaySettingsForm, PeakSettingsForm } from "./SettingsForms";
+import { AddGemForm, AddRewardForm, GatewaySettingsForm, PeakSettingsForm } from "./SettingsForms";
 
 export const metadata = { title: "Installation settings" };
 export const dynamic = "force-dynamic";
@@ -108,7 +109,9 @@ function GatewaySettings({ installation, standalone, isAdmin }: { installation: 
 async function PeakSettings({ installationId, settings, isAdmin }: { installationId: string; settings: unknown; isAdmin: boolean }) {
   await ensureRewards(installationId);
   const s = readPeakSettings(settings);
-  const rewards = await prisma.peakReward.findMany({ where: { installationId }, orderBy: [{ active: "desc" }, { cost: "asc" }] });
+  const all = await prisma.peakReward.findMany({ where: { installationId }, orderBy: [{ active: "desc" }, { cost: "asc" }] });
+  const rewards = all.filter((r) => r.kind !== "GEM");
+  const gems = all.filter((r) => r.kind === "GEM");
   return (
     <>
       <Card className="space-y-4 p-5">
@@ -124,7 +127,7 @@ async function PeakSettings({ installationId, settings, isAdmin }: { installatio
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className={r.active ? "" : "opacity-50"}>
                 <p className="text-sm font-medium text-slate-900">{r.name} {r.active ? null : <span className="text-xs text-slate-500">(hidden)</span>}</p>
-                <p className="text-xs text-slate-500">{r.cost.toLocaleString("en-GB")} points · {r.kind === "CASH_OUT" ? `pays ${formatPence(r.cost * s.pointValuePence)} through payroll` : "perk"}{r.description ? ` · ${r.description}` : ""}</p>
+                <p className="text-xs text-slate-500">{r.cost.toLocaleString("en-GB")} Chorals · {r.kind === "CASH_OUT" ? `pays ${formatPence(r.cost * s.pointValuePence)} through payroll` : "perk"}{r.description ? ` · ${r.description}` : ""}</p>
               </div>
               {isAdmin ? (
                 <form action={toggleRewardAction}>
@@ -136,6 +139,34 @@ async function PeakSettings({ installationId, settings, isAdmin }: { installatio
           ))}
         </ul>
         {isAdmin ? <AddRewardForm id={installationId} /> : null}
+      </Card>
+      <Card className="space-y-4 p-5">
+        <h2 className="font-display text-lg font-semibold">Peak Gems</h2>
+        <p className="text-sm text-slate-600">
+          Bigger treats: a sponsored holiday, car insurance paid off, gas and energy bills. A carer can trade Chorals for a Gem (a manager approves), or a manager can give one outright from the Peak screen. Set Chorals to 0 for a Gem that&apos;s only given.
+        </p>
+        <p className="text-xs text-slate-500">Gifts to employees can be taxable benefits. Check how yours are treated before you offer them.</p>
+        {gems.length ? (
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+            {gems.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className={r.active ? "" : "opacity-50"}>
+                  <p className="text-sm font-medium text-slate-900">{r.name} {r.active ? null : <span className="text-xs text-slate-500">(hidden)</span>}</p>
+                  <p className="text-xs text-slate-500">
+                    {[gemCategoryLabel(r.category), r.cost > 0 ? `${r.cost.toLocaleString("en-GB")} Chorals, or given` : "Given only", r.valuePence ? `worth about ${formatPence(r.valuePence)}` : null, r.sponsor ? `sponsored by ${r.sponsor}` : null, r.description || null].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                {isAdmin ? (
+                  <form action={toggleRewardAction}>
+                    <input type="hidden" name="rewardId" value={r.id} />
+                    <button type="submit" className="text-sm font-medium text-brand-700 hover:text-brand-800">{r.active ? "Hide" : "Show"}</button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-slate-500">No Gems yet.</p>}
+        {isAdmin ? <AddGemForm id={installationId} /> : null}
       </Card>
     </>
   );
