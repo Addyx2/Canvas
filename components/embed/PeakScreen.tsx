@@ -1,9 +1,10 @@
 "use client";
 
 import { formatDistanceToNowStrict } from "date-fns";
-import { Award, Banknote, Car, Fuel, Gem, Palmtree, Zap, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
+import { Award, Banknote, Car, Fuel, Gem, Palmtree, Zap, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, ShoppingBag, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { CASHBACK_STATUS, ratePercent, type CashbackState } from "@/lib/peak/cashback-rules";
 import { gemCategoryLabel, tradeable } from "@/lib/peak/gem-categories";
 import { choral } from "@/lib/peak/words";
 
@@ -53,6 +54,11 @@ interface MemberData {
   offers: Offer[];
   team: { id: string; name: string }[];
   badgeTypes: BadgeType[];
+  cashback: {
+    stores: { id: string; name: string; description: string; rateBps: number; url: string | null }[];
+    purchases: { id: string; cashbackPence: number; spendPence: number; purchasedAt: string; status: CashbackState; partner: { name: string } }[];
+    totals: { coming: number; paid: number };
+  };
 }
 
 const pounds = (pence: number) => `£${(pence / 100).toFixed(2).replace(/\.00$/, "")}`;
@@ -333,6 +339,8 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
 
       <Recognise data={data} api={api} refresh={refresh} />
 
+      <Cashbacks cashback={data.cashback} />
+
       <Offers offers={data.offers} api={api} refresh={refresh} />
 
       {data.redemptions.length > 0 ? (
@@ -363,6 +371,47 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
         )}
       </section>
     </div>
+  );
+}
+
+/** Peak Cashbacks: a flat rate back at partner stores, with nothing to claim. */
+function Cashbacks({ cashback }: { cashback: MemberData["cashback"] }) {
+  if (cashback.stores.length === 0 && cashback.purchases.length === 0) return null;
+  return (
+    <section className={card}>
+      <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><ShoppingBag className="h-4 w-4 text-brand-600" />Cashbacks</h2>
+      <div className="grid grid-cols-2 gap-3 border-b border-slate-100 p-4">
+        <div><p className="font-mono text-2xl font-bold tabular-nums text-slate-900">{pounds(cashback.totals.coming)}</p><p className="text-xs text-slate-500">on its way</p></div>
+        <div><p className="font-mono text-2xl font-bold tabular-nums text-emerald-700">{pounds(cashback.totals.paid)}</p><p className="text-xs text-slate-500">paid to you</p></div>
+        <p className="col-span-2 text-xs text-slate-500">Shop as usual at these stores and money comes back to you, with nothing to claim. It comes from the store, not your employer, and only you see it.</p>
+      </div>
+      {cashback.stores.length > 0 ? (
+        <ul className="divide-y divide-slate-100">
+          {cashback.stores.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <div className="min-w-0"><p className="text-sm font-medium text-slate-900">{s.name}</p>{s.description ? <p className="truncate text-xs text-slate-500">{s.description}</p> : null}</div>
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">{ratePercent(s.rateBps)} back</span>
+                {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-slate-700" aria-label={`Open ${s.name}`}><ExternalLink className="h-4 w-4" /></a> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {cashback.purchases.length > 0 ? (
+        <>
+          <h3 className="border-t border-slate-100 px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Your purchases</h3>
+          <ul className="divide-y divide-slate-100">
+            {cashback.purchases.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                <div className="min-w-0"><p className="text-slate-800">{p.partner.name}<span className="text-xs text-slate-500"> · spent {pounds(p.spendPence)} · {ago(p.purchasedAt)}</span></p><p className="text-xs text-slate-500">{CASHBACK_STATUS[p.status]}</p></div>
+                <span className={`tabular-nums font-semibold ${p.status === "REVERSED" ? "text-slate-400 line-through" : "text-emerald-700"}`}>{pounds(p.cashbackPence)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </section>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Award, Blocks, Code2, LayoutGrid, MessagesSquare, Plug, Puzzle, Tag, UserCog, Users } from "lucide-react";
+import { Activity, Award, Blocks, ShoppingBag, Code2, LayoutGrid, MessagesSquare, Plug, Puzzle, Tag, UserCog, Users } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -29,7 +29,7 @@ const GROUPS = [
   },
 ];
 
-const STAFF_GROUP = { label: "Aultrum", items: [{ href: "/aultrum/offers", label: "Partner offers", icon: Tag }] };
+const STAFF_GROUP = { label: "Aultrum", items: [{ href: "/aultrum/offers", label: "Partner offers", icon: Tag }, { href: "/aultrum/cashbacks", label: "Cashbacks", icon: ShoppingBag }] };
 
 export function ConsoleNav({ isAdmin, isStaff = false }: { isAdmin: boolean; isStaff?: boolean }) {
   const pathname = usePathname();
