@@ -72,6 +72,7 @@ export async function requestRedemption(installationId: string, memberId: string
     async (tx) => {
       const reward = await tx.peakReward.findFirst({ where: { id: rewardId, installationId, active: true } });
       if (!reward) throw new PeakError("That reward isn't available.");
+      if (reward.kind === "GEM" && reward.cost <= 0) throw new PeakError("This Gem is given by your organisation, not traded for Chorals.");
       const sum = await tx.peakEntry.aggregate({ where: { memberId }, _sum: { points: true } });
       const balance = sum._sum.points ?? 0;
       if (balance < reward.cost) throw new PeakError(`You need ${choral(reward.cost - balance)} more for this.`);
@@ -84,6 +85,7 @@ export async function requestRedemption(installationId: string, memberId: string
           kind: reward.kind,
           points: reward.cost,
           amountPence: reward.kind === "CASH_OUT" ? reward.cost * settings.pointValuePence : null,
+          valuePence: reward.kind === "GEM" ? reward.valuePence : null,
         },
       });
       await tx.peakEntry.create({
@@ -135,9 +137,10 @@ export async function decideRedemption(installationId: string, redemptionId: str
     personId: redemption.member.personId,
     name: redemption.member.name,
     reward: redemption.rewardName,
-    kind: redemption.kind === "CASH_OUT" ? "cash_out" : "perk",
+    kind: redemption.kind === "CASH_OUT" ? "cash_out" : redemption.kind === "GEM" ? "gem" : "perk",
     points: redemption.points,
     amountPence: redemption.amountPence,
+    ...(redemption.kind === "GEM" ? { issued: false, valuePence: redemption.valuePence } : {}),
     approvedBy: byName,
   });
 }
