@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { balanceOf, ensureRewards, memberFor } from "@/lib/peak/ledger";
 import { BADGES as BADGE_TYPES, badgeType } from "@/lib/peak/badges";
 import { cashbackTotals } from "@/lib/peak/cashback-rules";
+import { checkMilestones, nextShiftStep } from "@/lib/peak/milestones";
 import { RECOGNITION_BADGES } from "@/lib/peak/recognition";
 import { readPeakSettings } from "@/lib/peak/settings";
 
@@ -30,7 +31,9 @@ export async function GET(request: Request) {
 
   if (!isManager(claims)) {
     const member = await memberFor(installation.id, claims.person!, claims.name);
-    const [balance, entries, redemptions, badges, offers, myClaims, team, stores, cashbacks] = await Promise.all([
+    // Anniversaries arrive on the day, without waiting for an event.
+    await checkMilestones(installation.id, member.id);
+    const [balance, entries, redemptions, badges, offers, myClaims, team, stores, cashbacks, milestones, shifts] = await Promise.all([
       balanceOf(member.id),
       prisma.peakEntry.findMany({ where: { memberId: member.id }, orderBy: { createdAt: "desc" }, take: 30, select: entrySelect }),
       prisma.peakRedemption.findMany({
@@ -52,6 +55,8 @@ export async function GET(request: Request) {
       // Cashbacks: Aultrum's partner stores, and this carer's own purchases (never shown to managers).
       prisma.cashbackPartner.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, description: true, rateBps: true, url: true } }),
       prisma.cashbackEarning.findMany({ where: { memberId: member.id }, orderBy: { purchasedAt: "desc" }, take: 50, select: { id: true, cashbackPence: true, spendPence: true, purchasedAt: true, status: true, partner: { select: { name: true } } } }),
+      prisma.peakMilestone.findMany({ where: { memberId: member.id }, orderBy: { achievedAt: "desc" }, take: 30, select: { id: true, key: true, title: true, points: true, achievedAt: true } }),
+      prisma.peakEntry.count({ where: { memberId: member.id, kind: "SHIFT" } }),
     ]);
     const claimed = new Set(myClaims.map((c) => c.offerId));
     return embedJson(ctx, {
@@ -67,6 +72,7 @@ export async function GET(request: Request) {
       offers: offers.map(({ code, url, ...o }) => ({ ...o, claimed: claimed.has(o.id), ...(claimed.has(o.id) ? { code, url } : {}) })),
       team,
       badgeTypes: RECOGNITION_BADGES,
+      milestones: { list: milestones, shifts, nextShifts: nextShiftStep(shifts), startedAt: member.startedAt },
       cashback: { stores, purchases: cashbacks.slice(0, 10), totals: cashbackTotals(cashbacks) },
     });
   }

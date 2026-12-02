@@ -17,6 +17,8 @@ export const peakSettingsSchema = z.object({
   praise: z.coerce.number().int().min(0).max(1000).default(15),
   /** Chorals for each recognition from a co-worker (anyone in the organisation, no limit). */
   recognition: z.coerce.number().int().min(0).max(1000).default(10),
+  /** Chorals for each milestone reached (100th visit, a year with you, a course done). */
+  milestone: z.coerce.number().int().min(0).max(1000).default(25),
   /** What one point is worth when cashed out, in pence. 1 means 100 points = £1. */
   pointValuePence: z.coerce.number().int().min(0).max(100).default(1),
 });

@@ -172,6 +172,8 @@ enum PeakEntryKind {
   AWARD
   /// A co-worker (or a manager) recognised them (Peak step 3).
   RECOGNITION
+  /// A milestone in their working life (Peak step: Milestones).
+  MILESTONE
   REDEMPTION
   REVERSAL
 }
@@ -192,14 +194,16 @@ enum PeakRedemptionStatus {
 
 /// A person who earns Peak points, identified by the platform's own ID.
 model PeakMember {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   installationId String
   personId       String
   name           String
   /// Consecutive on-time clock-ins, for streak bonuses.
-  streak         Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  streak         Int       @default(0)
+  /// When they started with the organisation, if the platform says, for work anniversaries.
+  startedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   installation Installation        @relation(fields: [installationId], references: [id], onDelete: Cascade)
   entries      PeakEntry[]
@@ -207,6 +211,7 @@ model PeakMember {
   badges       PeakBadge[]
   offerClaims  PartnerOfferClaim[]
   cashbacks    CashbackEarning[]
+  milestones   PeakMilestone[]
 
   @@unique([installationId, personId])
 }
@@ -543,4 +548,21 @@ model CashbackEarning {
   member  PeakMember      @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@index([memberId])
+}
+
+/// A moment in a carer's working life, kept once each: their 100th visit, a
+/// year with the organisation, a course completed. Work only, never care detail.
+model PeakMilestone {
+  id             String   @id @default(cuid())
+  installationId String
+  memberId       String
+  /// What it is, e.g. "shifts:100", "years:1", "check:<id>". Once per member.
+  key            String
+  title          String
+  points         Int      @default(0)
+  achievedAt     DateTime @default(now())
+
+  member PeakMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, key])
 }
