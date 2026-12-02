@@ -2,6 +2,7 @@ import type { Installation } from "@prisma/client";
 
 import { prisma } from "../db";
 import { addEntry, memberFor } from "./ledger";
+import { award, checkMilestones, checkTitle } from "./milestones";
 import { readPeakSettings } from "./settings";
 
 // Turns platform events into points. Every event names the person with the
@@ -12,16 +13,38 @@ function text(value: unknown): string | undefined {
 }
 
 export interface ScoreResult {
-  scored: { kind: string; points: number }[];
+  scored: { kind: string; points: number; title?: string }[];
   ignored?: string;
 }
 
 export async function scorePeakEvent(installation: Installation, type: string, data: Record<string, unknown>): Promise<ScoreResult> {
+  const result = await score(installation, type, data);
+  const personId = text(data.personId);
+  if (!personId) return result;
+  // Milestones follow from what was just scored (the 100th visit, 25 on time in a row).
+  const member = await prisma.peakMember.findUnique({ where: { installationId_personId: { installationId: installation.id, personId } }, select: { id: true } });
+  if (member) {
+    const fresh = await checkMilestones(installation.id, member.id);
+    for (const m of fresh) result.scored.push({ kind: "MILESTONE", points: readPeakSettings(installation.settings).milestone, title: m.title });
+  }
+  return result;
+}
+
+/** When they started with the organisation, if the event says, for work anniversaries. */
+function startDate(value: unknown): Date | null {
+  if (typeof value !== "string") return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) || d.getTime() > Date.now() ? null : d;
+}
+
+async function score(installation: Installation, type: string, data: Record<string, unknown>): Promise<ScoreResult> {
   const settings = readPeakSettings(installation.settings);
   const personId = text(data.personId);
   if (!personId) return { scored: [], ignored: "No personId" };
   const name = text(data.name);
   const member = await memberFor(installation.id, personId, name);
+  const startedAt = startDate(data.startedAt);
+  if (startedAt && member.startedAt?.getTime() !== startedAt.getTime()) await prisma.peakMember.update({ where: { id: member.id }, data: { startedAt } });
   const scored: ScoreResult["scored"] = [];
   const add = async (kind: Parameters<typeof addEntry>[0]["kind"], points: number, reason: string, sourceKey?: string) => {
     if (points <= 0) return;
@@ -56,6 +79,15 @@ export async function scorePeakEvent(installation: Installation, type: string, d
       if (settings.streakEvery > 0 && streak % settings.streakEvery === 0) {
         await add("STREAK", settings.streakBonus, `${streak} on-time clock-ins in a row`, shiftId ? `streak:${shiftId}` : undefined);
       }
+      return { scored };
+    }
+
+    case "platform.check.completed": {
+      // A training course or check completed: a milestone in its own right.
+      const checkId = text(data.checkId);
+      if (!checkId) return { scored, ignored: "No checkId" };
+      const title = checkTitle(text(data.kind) ?? "check", text(data.title));
+      if (await award(installation.id, member.id, { key: `check:${checkId}`, title }, settings.milestone)) scored.push({ kind: "MILESTONE", points: settings.milestone, title });
       return { scored };
     }
 
