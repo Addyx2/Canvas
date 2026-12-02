@@ -2,6 +2,7 @@ import { authorizeEmbed, embedDenied, embedJson, isManager } from "@/lib/embed-a
 import { prisma } from "@/lib/db";
 import { balanceOf, ensureRewards, memberFor } from "@/lib/peak/ledger";
 import { BADGES as BADGE_TYPES, badgeType } from "@/lib/peak/badges";
+import { RECOGNITION_BADGES } from "@/lib/peak/recognition";
 import { readPeakSettings } from "@/lib/peak/settings";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
 
   if (!isManager(claims)) {
     const member = await memberFor(installation.id, claims.person!, claims.name);
-    const [balance, entries, redemptions, badges, offers, myClaims] = await Promise.all([
+    const [balance, entries, redemptions, badges, offers, myClaims, team] = await Promise.all([
       balanceOf(member.id),
       prisma.peakEntry.findMany({ where: { memberId: member.id }, orderBy: { createdAt: "desc" }, take: 30, select: entrySelect }),
       prisma.peakRedemption.findMany({
@@ -45,6 +46,8 @@ export async function GET(request: Request) {
         select: { id: true, partner: true, title: true, description: true, category: true, headline: true, code: true, url: true, expiresAt: true },
       }),
       prisma.partnerOfferClaim.findMany({ where: { memberId: member.id }, select: { offerId: true } }),
+      // Co-worker Recognition: anyone in the organisation, by name only (no balances).
+      prisma.peakMember.findMany({ where: { installationId: installation.id, id: { not: member.id } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     ]);
     const claimed = new Set(myClaims.map((c) => c.offerId));
     return embedJson(ctx, {
@@ -58,6 +61,8 @@ export async function GET(request: Request) {
       badges: badges.map(withName),
       // A code is only revealed once the carer opens the offer.
       offers: offers.map(({ code, url, ...o }) => ({ ...o, claimed: claimed.has(o.id), ...(claimed.has(o.id) ? { code, url } : {}) })),
+      team,
+      badgeTypes: RECOGNITION_BADGES,
     });
   }
 
