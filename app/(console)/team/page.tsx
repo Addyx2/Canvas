@@ -24,7 +24,7 @@ export default async function TeamPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Team" description="Who can sign in. Admins and members run Gateway and Peak; carers sign in to see their own points and ask for rewards." />
+      <PageHeader title="Team" description="Who can sign in. Admins and members run Gateway and Peak; carers sign in to see their own Chorals and ask for rewards." />
       <Card className="p-5">
         <h2 className="mb-4 text-sm font-semibold">Invite someone</h2>
         <InviteForm carers={carers.filter((c) => !signedUp.has(c.id))} />

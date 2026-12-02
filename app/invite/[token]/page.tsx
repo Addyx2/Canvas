@@ -20,7 +20,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           <h2 className="font-display text-2xl font-bold tracking-tight text-ink">Join {invite.organization.name}</h2>
           <p className="mt-1 text-sm text-slate-500">
             {invite.invitedBy} invited you, {invite.name.split(" ")[0]}.{" "}
-            {invite.role === "CARER" ? "You'll see your Peak points and can ask for rewards." : "You'll run Gateway and Peak with your team."}
+            {invite.role === "CARER" ? "You'll see your Peak Chorals and can ask for rewards." : "You'll run Gateway and Peak with your team."}
           </p>
           <div className="mt-8"><AcceptForm token={token} email={invite.email} /></div>
         </>

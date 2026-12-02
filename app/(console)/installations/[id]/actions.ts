@@ -88,7 +88,7 @@ export async function savePeakSettingsAction(_prev: FormState, formData: FormDat
   const parsed = peakSettingsSchema.safeParse(Object.fromEntries(["shift", "onTime", "graceMinutes", "streakEvery", "streakBonus", "praise", "pointValuePence"].map((k) => [k, formData.get(k)])));
   if (!parsed.success) return { error: `Check ${parsed.error.issues[0]?.path.join(".")}: ${parsed.error.issues[0]?.message}` };
   await prisma.installation.update({ where: { id: installation.id }, data: { settings: merged(installation.settings, "peak", parsed.data) } });
-  await recordAudit(user, { action: "peak.settings", summary: `Updated Peak points for ${installation.tenantName}` });
+  await recordAudit(user, { action: "peak.settings", summary: `Updated Peak Chorals for ${installation.tenantName}` });
   revalidatePath(`/installations/${installation.id}`);
   return { ok: true };
 }
@@ -97,7 +97,7 @@ const rewardSchema = z.object({
   name: z.string().trim().min(2, "Name the reward").max(80),
   description: z.string().trim().max(200).default(""),
   kind: z.enum(["CASH_OUT", "PERK"]),
-  cost: z.coerce.number().int().min(1, "Set a cost in points").max(1_000_000),
+  cost: z.coerce.number().int().min(1, "Set a cost in Chorals").max(1_000_000),
 });
 
 export async function addRewardAction(_prev: FormState, formData: FormData): Promise<FormState> {

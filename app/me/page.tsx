@@ -36,7 +36,7 @@ export default async function MePage() {
         ) : (
           <Card className="p-6">
             <h1 className="font-display text-lg font-semibold">Peak isn&apos;t on yet</h1>
-            <p className="mt-1 text-sm text-slate-600">{user.organization.name} hasn&apos;t switched on Peak. Your points will show here once they do.</p>
+            <p className="mt-1 text-sm text-slate-600">{user.organization.name} hasn&apos;t switched on Peak. Your Chorals will show here once they do.</p>
           </Card>
         )}
       </main>

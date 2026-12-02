@@ -3,6 +3,7 @@ import { Prisma, type PeakEntryKind, type PeakMember } from "@prisma/client";
 import { prisma } from "../db";
 import { emitEvent } from "../webhooks";
 import { DEFAULT_REWARDS, readPeakSettings } from "./settings";
+import { choral } from "./words";
 
 export class PeakError extends Error {}
 
@@ -73,7 +74,7 @@ export async function requestRedemption(installationId: string, memberId: string
       if (!reward) throw new PeakError("That reward isn't available.");
       const sum = await tx.peakEntry.aggregate({ where: { memberId }, _sum: { points: true } });
       const balance = sum._sum.points ?? 0;
-      if (balance < reward.cost) throw new PeakError(`You need ${reward.cost - balance} more points for this.`);
+      if (balance < reward.cost) throw new PeakError(`You need ${choral(reward.cost - balance)} more for this.`);
       const redemption = await tx.peakRedemption.create({
         data: {
           installationId,
