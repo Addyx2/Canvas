@@ -8,10 +8,10 @@ import { choral } from "@/lib/peak/words";
 
 import { usePolling, useEmbedApi } from "./useEmbedApi";
 
-type Kind = "SHIFT" | "ON_TIME" | "STREAK" | "PRAISE" | "AWARD" | "REDEMPTION" | "REVERSAL";
+type Kind = "SHIFT" | "ON_TIME" | "STREAK" | "PRAISE" | "AWARD" | "RECOGNITION" | "REDEMPTION" | "REVERSAL";
 interface Entry { id: string; kind: Kind; points: number; reason: string; byName: string | null; createdAt: string; member?: { name: string } }
 interface Reward { id: string; name: string; description: string; kind: "CASH_OUT" | "PERK"; cost: number }
-interface Settings { pointValuePence: number; praise: number; shift: number; onTime: number; streakEvery: number; streakBonus: number }
+interface Settings { pointValuePence: number; praise: number; recognition: number; shift: number; onTime: number; streakEvery: number; streakBonus: number }
 interface Badge { id: string; badge: string; name: string; note: string; byName: string; points: number; createdAt: string; member?: { name: string } }
 interface BadgeType { key: string; name: string; meaning: string }
 interface Offer { id: string; partner: string; title: string; description: string; category: string; headline: string; expiresAt: string | null; claimed: boolean; code?: string | null; url?: string | null }
@@ -44,6 +44,8 @@ interface MemberData {
   redemptions: { id: string; rewardName: string; points: number; amountPence: number | null; status: "PENDING" | "APPROVED" | "DECLINED"; createdAt: string; note: string | null }[];
   badges: Badge[];
   offers: Offer[];
+  team: { id: string; name: string }[];
+  badgeTypes: BadgeType[];
 }
 
 const pounds = (pence: number) => `£${(pence / 100).toFixed(2).replace(/\.00$/, "")}`;
@@ -300,6 +302,8 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
 
       <BadgeShelf badges={data.badges} />
 
+      <Recognise data={data} api={api} refresh={refresh} />
+
       <Offers offers={data.offers} api={api} refresh={refresh} />
 
       {data.redemptions.length > 0 ? (
@@ -333,12 +337,76 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
   );
 }
 
+/** Co-worker Recognition: recognise anyone in the organisation, as often as you like. */
+function Recognise({ data, api, refresh }: { data: MemberData; api: Api; refresh: () => Promise<void> }) {
+  const [memberId, setMemberId] = useState("");
+  const [badge, setBadge] = useState(data.badgeTypes.find((b) => b.key === "team_player")?.key ?? data.badgeTypes[0]?.key ?? "");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; tone: "red" | "green" } | null>(null);
+  const to = data.team.find((m) => m.id === memberId);
+
+  async function send() {
+    if (!to) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await api("/api/embed/peak/recognise", { memberId, badge, note });
+      setMessage({ text: `Recognised ${to.name}${data.settings.recognition > 0 ? `. They earn ${choral(data.settings.recognition)}.` : "."}`, tone: "green" });
+      setMemberId("");
+      setNote("");
+      await refresh();
+    } catch (e) {
+      setMessage({ text: e instanceof Error ? e.message : "That didn't work", tone: "red" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={card}>
+      <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><HeartHandshake className="h-4 w-4 text-brand-600" />Recognise a co-worker</h2>
+      {data.team.length === 0 ? (
+        <p className="p-6 text-sm text-slate-500">When your co-workers join Peak, you can recognise their work here.</p>
+      ) : (
+        <div className="space-y-3 p-4">
+          <p className="text-xs text-slate-500">Anyone in {data.tenantName}, as often as you like.{data.settings.recognition > 0 ? ` Each recognition earns them ${choral(data.settings.recognition)}.` : ""}</p>
+          <label className="block text-xs font-medium text-slate-600">
+            Who
+            <select value={memberId} onChange={(e) => setMemberId(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900">
+              <option value="">Choose a co-worker</option>
+              {data.team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+          <fieldset className="grid gap-2 sm:grid-cols-2">
+            <legend className="mb-1 text-xs font-medium text-slate-600">For</legend>
+            {data.badgeTypes.map((b) => (
+              <label key={b.key} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2 text-xs ${badge === b.key ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:bg-slate-50"}`}>
+                <input type="radio" name="recognise-badge" value={b.key} checked={badge === b.key} onChange={() => setBadge(b.key)} className="sr-only" />
+                <BadgeIcon badge={b.key} className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+                <span><span className="block font-semibold text-slate-900">{b.name}</span><span className="text-slate-500">{b.meaning}</span></span>
+              </label>
+            ))}
+          </fieldset>
+          <label className="block text-xs font-medium text-slate-600">
+            What they did well
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} rows={2} placeholder="Covered my Saturday at short notice" className="mt-1 block w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900" />
+          </label>
+          <p className="text-xs text-slate-500">About their work only. Leave out anything about the people you support.</p>
+          <Notice message={message?.text ?? null} tone={message?.tone} />
+          <button className={`${btn} bg-ink text-white hover:bg-slate-800`} disabled={!to || note.trim().length < 2 || busy} onClick={send}>Recognise{to ? ` ${to.name}` : ""}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function BadgeShelf({ badges }: { badges: Badge[] }) {
   return (
     <section className={card}>
       <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><Medal className="h-4 w-4 text-brand-600" />Your badges{badges.length > 0 ? <span className="rounded-full bg-brand-50 px-2 text-xs text-brand-700">{badges.length}</span> : null}</h2>
       {badges.length === 0 ? (
-        <p className="p-6 text-sm text-slate-500">When your manager recognises your work, your badges appear here.</p>
+        <p className="p-6 text-sm text-slate-500">When a co-worker or your manager recognises your work, your badges appear here.</p>
       ) : (
         <ul className="grid gap-3 p-4 sm:grid-cols-2">
           {badges.map((b) => (

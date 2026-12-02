@@ -170,6 +170,8 @@ enum PeakEntryKind {
   STREAK
   PRAISE
   AWARD
+  /// A co-worker (or a manager) recognised them (Peak step 3).
+  RECOGNITION
   REDEMPTION
   REVERSAL
 }
