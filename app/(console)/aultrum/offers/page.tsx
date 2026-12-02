@@ -20,7 +20,7 @@ export default async function PartnerOffersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Partner offers" description="Offers from Aultrum's partners, such as training discounts. Every carer on Peak sees them, in every organisation, and they don't cost points. Partners only ever see how many people opened an offer." />
+      <PageHeader title="Partner offers" description="Offers from Aultrum's partners, such as training discounts. Every carer on Peak sees them, in every organisation, and they don't cost Chorals. Partners only ever see how many people opened an offer." />
       <Card className="p-5"><OfferForm categories={OFFER_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))} /></Card>
       {offers.length === 0 ? (
         <EmptyState title="No offers yet" description="Add the first one above. It appears on every carer's Peak straight away." />

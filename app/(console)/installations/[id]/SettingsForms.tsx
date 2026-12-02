@@ -89,7 +89,7 @@ export function PeakSettingsForm({ id, values }: { id: string; values: Record<st
         {field("streakBonus", "Streak bonus")}
         {field("pointValuePence", "Pence per point", "1 means 100 points cash out at £1")}
       </div>
-      <div className="flex items-center gap-4"><button type="submit" disabled={pending} className={buttonClass}>{pending ? "Saving…" : "Save points"}</button><Result state={state} /></div>
+      <div className="flex items-center gap-4"><button type="submit" disabled={pending} className={buttonClass}>{pending ? "Saving…" : "Save Chorals"}</button><Result state={state} /></div>
     </form>
   );
 }
@@ -104,7 +104,7 @@ export function AddRewardForm({ id }: { id: string }) {
       <label className={labelClass}>Type
         <select name="kind" className={`${inputClass} mt-1`} defaultValue="PERK"><option value="PERK">Perk</option><option value="CASH_OUT">Cash out (payroll)</option></select>
       </label>
-      <label className={labelClass}>Points<input name="cost" type="number" min={1} required className={`${inputClass} mt-1`} /></label>
+      <label className={labelClass}>Chorals<input name="cost" type="number" min={1} required className={`${inputClass} mt-1`} /></label>
       <button type="submit" disabled={pending} className={buttonClass}>Add</button>
       <div className="sm:col-span-5"><Result state={state} saved="Reward added." /></div>
     </form>

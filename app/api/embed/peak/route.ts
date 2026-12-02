@@ -1,6 +1,6 @@
 import { authorizeEmbed, embedDenied, embedJson, isManager } from "@/lib/embed-auth";
 import { prisma } from "@/lib/db";
-import { balanceOf, balances, ensureRewards, memberFor } from "@/lib/peak/ledger";
+import { balanceOf, ensureRewards, memberFor } from "@/lib/peak/ledger";
 import { BADGES as BADGE_TYPES, badgeType } from "@/lib/peak/badges";
 import { readPeakSettings } from "@/lib/peak/settings";
 
@@ -62,9 +62,9 @@ export async function GET(request: Request) {
   }
 
   const platform = await prisma.platform.findUnique({ where: { id: installation.platformId }, select: { builtIn: true, webhookUrl: true } });
-  const [members, totals, pending, recent, approved, badges, badgeCounts] = await Promise.all([
-    prisma.peakMember.findMany({ where: { installationId: installation.id }, select: { id: true, personId: true, name: true, streak: true } }),
-    balances(installation.id),
+  // Fairness (Peak's rules): managers see who's in the team, never a ranking or anyone's balance.
+  const [members, pending, recent, approved, badges] = await Promise.all([
+    prisma.peakMember.findMany({ where: { installationId: installation.id }, select: { id: true, personId: true, name: true }, orderBy: { name: "asc" } }),
     prisma.peakRedemption.findMany({
       where: { installationId: installation.id, status: "PENDING" },
       orderBy: { createdAt: "asc" },
@@ -83,12 +83,7 @@ export async function GET(request: Request) {
       select: { id: true, rewardName: true, kind: true, amountPence: true, decidedAt: true, decidedBy: true, member: { select: { name: true } } },
     }),
     prisma.peakBadge.findMany({ where: { installationId: installation.id }, orderBy: { createdAt: "desc" }, take: 10, select: { ...badgeSelect, member: { select: { name: true } } } }),
-    prisma.peakBadge.groupBy({ by: ["memberId"], where: { installationId: installation.id }, _count: true }),
   ]);
-  const badgesBy = new Map(badgeCounts.map((b) => [b.memberId, b._count]));
-  const board = members
-    .map((m) => ({ ...m, balance: totals.get(m.id) ?? 0, badges: badgesBy.get(m.id) ?? 0 }))
-    .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
   // Cash-outs go to a connected system's payroll; on its own, the organisation pays them.
   const paidBySystem = Boolean(platform && !platform.builtIn && platform.webhookUrl);
   return embedJson(ctx, {
@@ -96,7 +91,7 @@ export async function GET(request: Request) {
     tenantName: installation.tenantName,
     settings,
     rewards,
-    members: board,
+    members,
     pending,
     recent,
     approved,

@@ -37,6 +37,7 @@ export const MODULES: ModuleManifest[] = [
       { type: "gateway.enquiry.received", description: "A new enquiry, with who it's from, how to reach them and what they need." },
       { type: "gateway.message.left", description: "A message for the team." },
       { type: "gateway.handover.requested", description: "A conversation needs a person now." },
+      { type: "gateway.absence.reported", description: "A known carer called or texted to say they can't make a shift, with the date and which shift." },
     ],
     consumes: [
       { type: "platform.person.updated", description: "A known contact's name or phone changed, so Gateway greets them by name." },
@@ -47,9 +48,9 @@ export const MODULES: ModuleManifest[] = [
   {
     key: "peak",
     name: "Peak",
-    tagline: "Recognition that pays: points for shifts, punctuality and praise.",
+    tagline: "Recognition that pays: Chorals for shifts, punctuality and praise.",
     description:
-      "Peak turns completed shifts, on-time clock-ins and praise into points, streaks and rewards. Carers cash points out through payroll or spend them on perks, and every point is in a ledger.",
+      "Peak turns completed shifts, on-time clock-ins and praise into Chorals, streaks and rewards. Carers cash Chorals out through payroll or spend them on perks, and every Choral is in a ledger.",
     status: "pilot",
     embedPath: "/embed/peak",
     emits: [{ type: "peak.reward.redeemed", description: "A manager approved a reward; cash-outs carry the amount to pay through payroll." }],

@@ -62,7 +62,7 @@ export async function inviteAction(_prev: InviteFormState, formData: FormData): 
   await recordAudit(user, { action: "team.invite", summary: `Invited ${name} (${email}) as ${role.toLowerCase()}` });
   revalidatePath("/team");
   const link = appUrl(`/invite/${token}`);
-  const what = role === "CARER" ? "see your Peak points and ask for rewards" : "run Gateway and Peak with the team";
+  const what = role === "CARER" ? "see your Peak Chorals and ask for rewards" : "run Gateway and Peak with the team";
   const sent = await sendEmail({
     to: email,
     subject: `${user.name} invited you to ${user.organization.name} on Aultrum Elements`,

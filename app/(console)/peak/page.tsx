@@ -17,7 +17,7 @@ export default async function PeakPage() {
       <PageHeader
         title="Peak"
         description="Recognition that pays. Give praise and bonuses, approve the rewards carers ask for, and see who is leading."
-        action={installation && user.role === "ADMIN" ? <Link href={`/installations/${installation.id}`} className="text-sm font-medium text-brand-700 hover:text-brand-800">Settings: points and rewards →</Link> : null}
+        action={installation && user.role === "ADMIN" ? <Link href={`/installations/${installation.id}`} className="text-sm font-medium text-brand-700 hover:text-brand-800">Settings: Chorals and rewards →</Link> : null}
       />
       {installation ? (
         <PeakScreen token={await consoleScreenToken(user, installation)} />
@@ -27,9 +27,9 @@ export default async function PeakPage() {
           name="Peak"
           isAdmin={user.role === "ADMIN"}
           points={[
-            "Carers earn points for praise and bonuses from you, and for shifts and on-time clock-ins sent from your rota system.",
+            "Carers earn Chorals for praise and bonuses from you, and for shifts and on-time clock-ins sent from your rota system.",
             "They ask for rewards from their own Peak page; you approve or decline.",
-            "Every point is kept in a ledger. Cash-outs you approve are yours to pay.",
+            "Every Choral is kept in a ledger. Cash-outs you approve are yours to pay.",
           ]}
         />
       )}

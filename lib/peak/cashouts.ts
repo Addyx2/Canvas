@@ -52,6 +52,7 @@ function cell(value: string): string {
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
 export function cashOutsCsv(rows: CashOutRow[]): string {
+  // Column names stay as they were: payroll imports may be set up for them.
   const header = ["Name", "Email", "Amount (GBP)", "Points", "Reward", "Approved on", "Approved by", "Reference"];
   const lines = rows.map((r) => [r.name, r.email ?? "", (r.amountPence / 100).toFixed(2), String(r.points), r.reward, day(r.approvedAt), r.approvedBy ?? "", r.id].map(cell).join(","));
   return [header.map(cell).join(","), ...lines].join("\r\n") + "\r\n";
