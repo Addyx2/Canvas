@@ -206,6 +206,7 @@ model PeakMember {
   redemptions  PeakRedemption[]
   badges       PeakBadge[]
   offerClaims  PartnerOfferClaim[]
+  cashbacks    CashbackEarning[]
 
   @@unique([installationId, personId])
 }
@@ -496,4 +497,50 @@ model PartnerOfferClaim {
   member PeakMember   @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@unique([offerId, memberId])
+}
+
+enum CashbackStatus {
+  PENDING // the store has reported the purchase; it can still be returned
+  CONFIRMED // past the return window: the cashback is due
+  PAID
+  REVERSED // returned or cancelled
+}
+
+/// Peak Cashbacks (Flowstate spec/peak.md, D45): partner stores that give a
+/// flat rate back on everyday shopping. Aultrum-wide, like partner offers.
+model CashbackPartner {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  category    String   @default("shopping")
+  /// The flat rate, in basis points: 300 is 3% back on every purchase.
+  rateBps     Int
+  url         String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  earnings CashbackEarning[]
+}
+
+/// One purchase at a partner store and the cashback it earns. Cashback comes
+/// from the partner, not the employer, so managers never see it.
+model CashbackEarning {
+  id             String         @id @default(cuid())
+  partnerId      String
+  installationId String
+  memberId       String
+  /// The store's or provider's reference for the purchase, so it's counted once.
+  reference      String         @unique
+  spendPence     Int
+  cashbackPence  Int
+  purchasedAt    DateTime
+  status         CashbackStatus @default(PENDING)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  partner CashbackPartner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  member  PeakMember      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
 }
