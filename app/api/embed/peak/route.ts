@@ -4,6 +4,7 @@ import { balanceOf, ensureRewards, memberFor } from "@/lib/peak/ledger";
 import { BADGES as BADGE_TYPES, badgeType } from "@/lib/peak/badges";
 import { cashbackTotals } from "@/lib/peak/cashback-rules";
 import { checkMilestones, nextShiftStep } from "@/lib/peak/milestones";
+import { boards, GOAL_METRICS } from "@/lib/peak/passionboard";
 import { RECOGNITION_BADGES } from "@/lib/peak/recognition";
 import { readPeakSettings } from "@/lib/peak/settings";
 
@@ -72,6 +73,7 @@ export async function GET(request: Request) {
       offers: offers.map(({ code, url, ...o }) => ({ ...o, claimed: claimed.has(o.id), ...(claimed.has(o.id) ? { code, url } : {}) })),
       team,
       badgeTypes: RECOGNITION_BADGES,
+      passionboard: await boards(installation.id, member.id),
       milestones: { list: milestones, shifts, nextShifts: nextShiftStep(shifts), startedAt: member.startedAt },
       cashback: { stores, purchases: cashbacks.slice(0, 10), totals: cashbackTotals(cashbacks) },
     });
@@ -114,5 +116,7 @@ export async function GET(request: Request) {
     paidBySystem,
     badges: badges.map(withName),
     badgeTypes: BADGE_TYPES,
+    passionboard: await boards(installation.id),
+    goalMetrics: Object.entries(GOAL_METRICS).map(([key, m]) => ({ key, label: m.label })),
   });
 }
