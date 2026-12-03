@@ -17,6 +17,8 @@ export interface EmbedClaims {
   role?: "manager" | "member";
   /** The platform's ID for the person viewing, when they are a member (e.g. a carer in Peak). */
   person?: string;
+  /** Their Aultrum ID, from a system Aultrum trusts to send it: their Chorals move with them (D48). */
+  aid?: string;
   /** Expiry, seconds since epoch. */
   exp: number;
 }

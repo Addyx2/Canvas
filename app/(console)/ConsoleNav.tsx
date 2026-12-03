@@ -29,7 +29,7 @@ const GROUPS = [
   },
 ];
 
-const STAFF_GROUP = { label: "Aultrum", items: [{ href: "/aultrum/offers", label: "Partner offers", icon: Tag }, { href: "/aultrum/cashbacks", label: "Cashbacks", icon: ShoppingBag }] };
+const STAFF_GROUP = { label: "Aultrum", items: [{ href: "/aultrum/offers", label: "Partner offers", icon: Tag }, { href: "/aultrum/cashbacks", label: "Cashbacks", icon: ShoppingBag }, { href: "/aultrum/identity", label: "Aultrum ID", icon: UserCog }] };
 
 export function ConsoleNav({ isAdmin, isStaff = false }: { isAdmin: boolean; isStaff?: boolean }) {
   const pathname = usePathname();

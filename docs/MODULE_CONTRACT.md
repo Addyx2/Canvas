@@ -23,12 +23,21 @@ the contract between Canvas, a module and a platform.
    and puts the returned `url` in an iframe. Tokens are HMAC-signed, last five
    minutes, and the screen sends `Content-Security-Policy: frame-ancestors` set
    to the platform's allowed origins, so no other site can frame it.
+   A member's own screen (e.g. a carer's Peak) adds `role: "member"` and
+   `personId`, and may add `aultrumId`.
 3. **Events** – platform → module: `POST /api/v1/installations/:id/events`
    with `{ type, data }`; only the types in the module's `consumes` list are
    accepted. Module → platform: Canvas posts JSON to the platform's webhook URL
    with `Canvas-Signature: t=<unix seconds>,v1=<hex>` where
    `v1 = HMAC-SHA256(webhookSecret, "<t>.<raw body>")`. Platforms must verify
    the signature and reject timestamps more than five minutes old.
+   Peak events may carry `aultrumId` beside `personId`.
+5. **Aultrum ID (Peak)** – Chorals never expire and move with the carer: Peak
+   members with the same Aultrum ID share one balance across organisations.
+   Canvas only believes an `aultrumId` from a platform Aultrum staff have
+   trusted (Aultrum → Aultrum ID), because it links one person's Chorals across
+   organisations. Cash-outs, paid through an employer's payroll, use only
+   Chorals earned with that employer; the rest go on perks and Gems.
 4. **Actions** – a module never writes to a platform's data directly. It asks
    the platform to run one of the actions in its manifest (e.g.
    `mark_shift_uncovered`) through the platform's own tools, exposed over MCP or
