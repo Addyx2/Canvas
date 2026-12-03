@@ -2,6 +2,7 @@ import { authorizeEmbed, embedDenied, embedJson, isManager } from "@/lib/embed-a
 import { prisma } from "@/lib/db";
 import { balanceOf, cashOutLimit, ensureRewards, localBalance, memberFor, walletIds } from "@/lib/peak/ledger";
 import { BADGES as BADGE_TYPES, badgeType } from "@/lib/peak/badges";
+import { activeProvider } from "@/lib/peak/cashback-provider";
 import { cashbackTotals } from "@/lib/peak/cashback-rules";
 import { checkMilestones, nextShiftStep } from "@/lib/peak/milestones";
 import { boards, GOAL_METRICS } from "@/lib/peak/passionboard";
@@ -61,6 +62,11 @@ export async function GET(request: Request) {
       prisma.peakMilestone.findMany({ where: { memberId: member.id }, orderBy: { achievedAt: "desc" }, take: 30, select: { id: true, key: true, title: true, points: true, achievedAt: true } }),
       prisma.peakEntry.count({ where: { memberId: member.id, kind: "SHIFT" } }),
     ]);
+    // Card linking: only that a card is linked and its last four digits; card details stay with the provider.
+    const provider = await activeProvider();
+    const card = provider
+      ? await prisma.cashbackLink.findFirst({ where: { providerId: provider.id, memberId: member.id, linkedAt: { not: null }, removedAt: null }, orderBy: { linkedAt: "desc" }, select: { last4: true } })
+      : null;
     // Cash-outs are paid by this employer, so only from Chorals earned here (D48).
     const here = await localBalance(member.id);
     const cashOut = cashOutLimit(balance, here);
@@ -82,7 +88,7 @@ export async function GET(request: Request) {
       badgeTypes: RECOGNITION_BADGES,
       passionboard: await boards(installation.id, member.id),
       milestones: { list: milestones, shifts, nextShifts: nextShiftStep(shifts), startedAt: member.startedAt },
-      cashback: { stores, purchases: cashbacks.slice(0, 10), totals: cashbackTotals(cashbacks) },
+      cashback: { stores, purchases: cashbacks.slice(0, 10), totals: cashbackTotals(cashbacks), card: provider ? { provider: provider.name, linked: !!card, last4: card?.last4 ?? null } : null },
     });
   }
 
