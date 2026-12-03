@@ -82,6 +82,14 @@ async function score(installation: Installation, type: string, data: Record<stri
       return { scored };
     }
 
+    case "platform.shift.picked_up": {
+      // Counted for Passionboard goals once the shift is completed; no Chorals by itself.
+      const shiftId = text(data.shiftId);
+      if (!shiftId) return { scored, ignored: "No shiftId" };
+      await prisma.peakPickup.createMany({ data: [{ installationId: installation.id, memberId: member.id, shiftId }], skipDuplicates: true });
+      return { scored };
+    }
+
     case "platform.check.completed": {
       // A training course or check completed: a milestone in its own right.
       const checkId = text(data.checkId);

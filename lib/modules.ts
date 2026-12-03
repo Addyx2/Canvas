@@ -58,6 +58,7 @@ export const MODULES: ModuleManifest[] = [
       { type: "platform.shift.completed", description: "A carer completed a shift." },
       { type: "platform.clock.in", description: "A carer clocked in, with how many minutes late." },
       { type: "platform.praise.received", description: "A client or manager praised a carer." },
+      { type: "platform.shift.picked_up", description: "A carer picked up an open shift (their request approved, or an offer accepted). Counts towards Passionboard goals once the shift is completed." },
       { type: "platform.check.completed", description: "A carer completed a training course or a check: a milestone. Send checkId, kind (training or check) and title; never care detail." },
       { type: "platform.person.updated", description: "A carer's name changed." },
     ],
