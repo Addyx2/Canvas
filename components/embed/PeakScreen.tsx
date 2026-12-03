@@ -1,10 +1,11 @@
 "use client";
 
 import { formatDistanceToNowStrict } from "date-fns";
-import { Award, Banknote, Trophy, CalendarHeart, Car, Footprints, Mountain, Fuel, Gem, Palmtree, Zap, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, ShoppingBag, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
+import { Award, Banknote, Trophy, CalendarHeart, Car, Footprints, Mountain, Fuel, Gem, Palmtree, Zap, Check, Clock, Copy, Download, ExternalLink, FileText, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, ShoppingBag, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { CASHBACK_STATUS, ratePercent, type CashbackState } from "@/lib/peak/cashback-rules";
+import type { CvView } from "@/lib/peak/cv-rules";
 import { gemCategoryLabel, tradeable } from "@/lib/peak/gem-categories";
 import { countLabel, GOAL_METRICS, goalWindow, isGoalMetric, ordinal } from "@/lib/peak/passionboard-rules";
 import { choral } from "@/lib/peak/words";
@@ -362,6 +363,8 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
 
       <Cashbacks cashback={data.cashback} api={api} />
 
+      <PeakCv api={api} />
+
       <Offers offers={data.offers} api={api} refresh={refresh} />
 
       {data.redemptions.length > 0 ? (
@@ -607,6 +610,98 @@ function Cashbacks({ cashback, api }: { cashback: MemberData["cashback"]; api: R
           </ul>
         </>
       ) : null}
+    </section>
+  );
+}
+
+interface CvState { headline: string; hidden: string[]; shared: boolean; shareUrl: string | null; sections: readonly { key: string; label: string }[]; view: CvView }
+
+/** The Peak CV (D51): built from the carer's verified work. Theirs to share, download or delete. */
+function PeakCv({ api }: { api: Api }) {
+  const [cv, setCv] = useState<CvState | null>(null);
+  const [open, setOpen] = useState(false);
+  const [headline, setHeadline] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const load = useCallback(async () => {
+    const next = await api<CvState>("/api/embed/peak/cv");
+    setCv(next);
+    setHeadline(next.headline);
+  }, [api]);
+  useEffect(() => { void load().catch(() => undefined); }, [load]);
+  if (!cv) return null;
+
+  const act = async (body: Record<string, unknown>, done?: string) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const next = await api<CvState>("/api/embed/peak/cv", body);
+      setCv(next);
+      setHeadline(next.headline);
+      if (done) setNote(done);
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const toggle = (key: string) => void act({ action: "save", headline, hidden: cv.hidden.includes(key) ? cv.hidden.filter((k) => k !== key) : [...cv.hidden, key] });
+  const openCv = async () => {
+    const tab = window.open("", "_blank");
+    try {
+      const { url } = await api<{ url: string }>("/api/embed/peak/cv", { action: "open" });
+      if (tab) tab.location.href = url;
+      else window.location.href = url;
+    } catch (e) {
+      tab?.close();
+      setNote(e instanceof Error ? e.message : "Couldn't open your CV");
+    }
+  };
+  const v = cv.view;
+  const facts = [v.timeInCare ? `${v.timeInCare} in care` : null, v.visits ? `${v.visits.completed.toLocaleString("en-GB")} visits` : null, v.training?.length ? `${v.training.length} checks and courses` : null].filter(Boolean);
+
+  return (
+    <section className={card}>
+      <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><FileText className="h-4 w-4 text-brand-600" />Peak CV</h2>
+      <div className="space-y-3 p-4">
+        <p className="text-sm text-slate-700">Your CV, built from your verified work{facts.length ? `: ${facts.join(" · ")}` : ""}. It&apos;s yours: only you choose what&apos;s on it and who sees it. Your employer can&apos;t see or change it.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={`${btn} bg-ink text-white hover:bg-slate-800`} disabled={busy} onClick={() => void openCv()}><Download className="h-3.5 w-3.5" />View and download</button>
+          <button type="button" className={`${btn} border border-slate-300 text-slate-700 hover:bg-slate-50`} onClick={() => setOpen((o) => !o)}>{open ? "Done" : "Edit"}</button>
+          <button type="button" className={`${btn} border border-slate-300 text-slate-700 hover:bg-slate-50`} disabled={busy} onClick={() => void act({ action: "share", on: !cv.shared }, cv.shared ? "Sharing is off. The old link no longer opens your CV." : "Anyone with the link can now see your CV.")}>
+            {cv.shared ? "Stop sharing" : "Share a link"}
+          </button>
+        </div>
+        {cv.shared && cv.shareUrl ? (
+          <button type="button" className={`${btn} w-full justify-between border border-dashed border-slate-300 font-mono text-xs text-slate-700 hover:bg-slate-50`} onClick={() => { void navigator.clipboard?.writeText(cv.shareUrl ?? ""); setCopied(true); }}>
+            <span className="truncate">{cv.shareUrl}</span><span className="flex shrink-0 items-center gap-1 font-sans">{copied ? "Copied" : "Copy"}<Copy className="h-3.5 w-3.5" /></span>
+          </button>
+        ) : null}
+        {open ? (
+          <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+            <label className="block text-sm font-medium text-slate-800">A line about you
+              <textarea value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={280} rows={2} placeholder="e.g. Calm, reliable carer who loves night shifts" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal" />
+            </label>
+            <button type="button" className={`${btn} bg-ink text-white hover:bg-slate-800`} disabled={busy || headline === cv.headline} onClick={() => void act({ action: "save", headline, hidden: cv.hidden }, "Saved.")}>Save</button>
+            <fieldset>
+              <legend className="text-sm font-medium text-slate-800">Show on my CV</legend>
+              <div className="mt-1 grid gap-1 sm:grid-cols-2">
+                {cv.sections.map((sec) => (
+                  <label key={sec.key} className="flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" checked={!cv.hidden.includes(sec.key)} disabled={busy} onChange={() => toggle(sec.key)} />{sec.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <button type="button" className="text-xs font-medium text-red-700 hover:text-red-800" disabled={busy} onClick={() => { if (window.confirm("Delete your Peak CV? Your choices are forgotten and any link you shared stops working. Your work records stay with your employers.")) void act({ action: "delete" }, "Deleted. Links you shared no longer work."); }}>
+              Delete my CV
+            </button>
+          </div>
+        ) : null}
+        {note ? <p role="status" className="text-xs text-slate-600">{note}</p> : null}
+        <p className="text-xs text-slate-500">It shows work done, never anything about the people you care for or what co-workers wrote.</p>
+      </div>
     </section>
   );
 }

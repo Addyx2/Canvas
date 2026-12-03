@@ -220,6 +220,7 @@ model PeakMember {
   cashbackLinks CashbackLink[]
   milestones    PeakMilestone[]
   pickups       PeakPickup[]
+  cvs           PeakCv[]
 
   @@unique([installationId, personId])
   @@index([aultrumId])
@@ -643,6 +644,28 @@ model CashbackLink {
 
   provider CashbackProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
   member   PeakMember       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+}
+
+/// A carer's Peak CV (D51): built from their verified work, owned by them.
+/// Only their choices are stored here; the CV itself is worked out when shown.
+model PeakCv {
+  id         String   @id @default(cuid())
+  /// The carer: "aid:<Aultrum ID>" when known (one CV across employers), else "member:<id>".
+  owner      String   @unique
+  memberId   String
+  /// A line in their own words.
+  headline   String   @default("")
+  /// Sections the carer has hidden (keys from lib/peak/cv-rules.ts).
+  hidden     String[] @default([])
+  /// The address the CV is shared at. Changes when the carer deletes the CV.
+  shareToken String   @unique
+  shared     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  member PeakMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@index([memberId])
 }
