@@ -92,7 +92,8 @@ export async function addEntry(entry: {
 }
 
 export async function ensureRewards(installationId: string) {
-  const count = await prisma.peakReward.count({ where: { installationId } });
+  // Gems are set up separately, so they don't count: an organisation with only Gems still gets the defaults.
+  const count = await prisma.peakReward.count({ where: { installationId, kind: { not: "GEM" } } });
   if (count === 0) await prisma.peakReward.createMany({ data: DEFAULT_REWARDS.map((r) => ({ ...r, installationId })) });
 }
 
