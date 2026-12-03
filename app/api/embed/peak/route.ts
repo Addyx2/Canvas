@@ -1,6 +1,6 @@
 import { authorizeEmbed, embedDenied, embedJson, isManager } from "@/lib/embed-auth";
 import { prisma } from "@/lib/db";
-import { balanceOf, ensureRewards, memberFor } from "@/lib/peak/ledger";
+import { balanceOf, cashOutLimit, ensureRewards, localBalance, memberFor, walletIds } from "@/lib/peak/ledger";
 import { BADGES as BADGE_TYPES, badgeType } from "@/lib/peak/badges";
 import { cashbackTotals } from "@/lib/peak/cashback-rules";
 import { checkMilestones, nextShiftStep } from "@/lib/peak/milestones";
@@ -31,12 +31,14 @@ export async function GET(request: Request) {
   });
 
   if (!isManager(claims)) {
-    const member = await memberFor(installation.id, claims.person!, claims.name);
+    const member = await memberFor(installation.id, claims.person!, claims.name, claims.aid);
+    const wallet = await walletIds(member.id);
     // Anniversaries arrive on the day, without waiting for an event.
     await checkMilestones(installation.id, member.id);
     const [balance, entries, redemptions, badges, offers, myClaims, team, stores, cashbacks, milestones, shifts] = await Promise.all([
       balanceOf(member.id),
-      prisma.peakEntry.findMany({ where: { memberId: member.id }, orderBy: { createdAt: "desc" }, take: 30, select: entrySelect }),
+      // Their Chorals from every organisation, each saying where (D48).
+      prisma.peakEntry.findMany({ where: { memberId: { in: wallet } }, orderBy: { createdAt: "desc" }, take: 30, select: { ...entrySelect, installationId: true } }),
       prisma.peakRedemption.findMany({
         where: { memberId: member.id },
         orderBy: { createdAt: "desc" },
@@ -59,14 +61,19 @@ export async function GET(request: Request) {
       prisma.peakMilestone.findMany({ where: { memberId: member.id }, orderBy: { achievedAt: "desc" }, take: 30, select: { id: true, key: true, title: true, points: true, achievedAt: true } }),
       prisma.peakEntry.count({ where: { memberId: member.id, kind: "SHIFT" } }),
     ]);
+    // Cash-outs are paid by this employer, so only from Chorals earned here (D48).
+    const here = await localBalance(member.id);
+    const cashOut = cashOutLimit(balance, here);
+    const otherPlaces = [...new Set(entries.map((e) => e.installationId).filter((id) => id !== installation.id))];
+    const places = new Map((await prisma.installation.findMany({ where: { id: { in: otherPlaces } }, select: { id: true, tenantName: true } })).map((i) => [i.id, i.tenantName]));
     const claimed = new Set(myClaims.map((c) => c.offerId));
     return embedJson(ctx, {
       view: "member",
       tenantName: installation.tenantName,
-      me: { name: member.name, balance, streak: member.streak, valuePence: balance * settings.pointValuePence },
+      me: { name: member.name, balance, streak: member.streak, here, cashOut, elsewhere: balance - here, valuePence: cashOut * settings.pointValuePence },
       settings,
       rewards,
-      entries,
+      entries: entries.map(({ installationId, ...e }) => ({ ...e, where: installationId === installation.id ? null : (places.get(installationId) ?? "another employer") })),
       redemptions,
       badges: badges.map(withName),
       // A code is only revealed once the carer opens the offer.

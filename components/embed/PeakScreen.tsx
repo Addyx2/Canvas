@@ -12,7 +12,7 @@ import { choral } from "@/lib/peak/words";
 import { usePolling, useEmbedApi } from "./useEmbedApi";
 
 type Kind = "SHIFT" | "ON_TIME" | "STREAK" | "PRAISE" | "AWARD" | "RECOGNITION" | "MILESTONE" | "REDEMPTION" | "REVERSAL";
-interface Entry { id: string; kind: Kind; points: number; reason: string; byName: string | null; createdAt: string; member?: { name: string } }
+interface Entry { id: string; kind: Kind; points: number; reason: string; byName: string | null; createdAt: string; member?: { name: string }; where?: string | null }
 interface Reward { id: string; name: string; description: string; kind: "CASH_OUT" | "PERK" | "GEM"; cost: number; category: string | null; sponsor: string | null; valuePence: number | null }
 interface Settings { pointValuePence: number; praise: number; recognition: number; shift: number; onTime: number; streakEvery: number; streakBonus: number }
 interface Badge { id: string; badge: string; name: string; note: string; byName: string; points: number; createdAt: string; member?: { name: string } }
@@ -57,7 +57,7 @@ interface ManagerData {
 }
 interface MemberData {
   view: "member"; tenantName: string; settings: Settings; rewards: Reward[];
-  me: { name: string; balance: number; streak: number; valuePence: number };
+  me: { name: string; balance: number; streak: number; here: number; cashOut: number; elsewhere: number; valuePence: number };
   entries: Entry[];
   redemptions: { id: string; rewardName: string; kind: "CASH_OUT" | "PERK" | "GEM"; points: number; amountPence: number | null; valuePence: number | null; status: "PENDING" | "APPROVED" | "DECLINED"; createdAt: string; decidedBy: string | null; note: string | null }[];
   badges: Badge[];
@@ -313,8 +313,9 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-brand-900 p-5 text-white shadow-lg">
         <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-brand-500/20 blur-2xl" />
         <p className="font-mono text-[11px] uppercase tracking-wider text-white/50">Peak · {data.tenantName}</p>
-        <p className="mt-3 font-mono text-4xl font-bold tabular-nums">{pounds(data.me.valuePence)}</p>
-        <p className="mt-1 font-mono text-sm text-white/70">{choral(data.me.balance)}</p>
+        <p className="mt-3 font-mono text-4xl font-bold tabular-nums">{choral(data.me.balance)}</p>
+        <p className="mt-1 font-mono text-sm text-white/70">{pounds(data.me.valuePence)} can be cashed out here</p>
+        <p className="mt-1 text-xs text-white/60">Your Chorals never expire and move with you.{data.me.elsewhere > 0 ? ` ${choral(data.me.elsewhere)} came from other employers: use them on perks and Gems.` : ""}</p>
         <a href="#rewards" className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-white/90"><Gift className="h-4 w-4" />Use your Chorals</a>
       </section>
       <section className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
@@ -334,12 +335,12 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
         <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><Gift className="h-4 w-4 text-brand-600" />Rewards</h2>
         <ul className="divide-y divide-slate-100">
           {data.rewards.filter((r) => r.kind !== "GEM").map((r) => {
-            const short = r.cost - data.me.balance;
+            const short = r.cost - (r.kind === "CASH_OUT" ? data.me.cashOut : data.me.balance);
             return (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0"><p className="text-sm font-medium text-slate-900">{r.name}</p><p className="text-xs text-slate-500">{choral(r.cost)}{r.description ? ` · ${r.description}` : ""}</p></div>
                 <button className={`${btn} ${short <= 0 ? "bg-ink text-white hover:bg-slate-800" : "border border-slate-200 text-slate-400"}`} disabled={short > 0 || !!busy} onClick={() => redeem(r)}>
-                  {short > 0 ? `${short.toLocaleString("en-GB")} to go` : "Redeem"}
+                  {short <= 0 ? "Redeem" : r.kind === "CASH_OUT" && data.me.balance >= r.cost ? "Earned elsewhere" : `${short.toLocaleString("en-GB")} to go`}
                 </button>
               </li>
             );
@@ -381,7 +382,7 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
           <ul className="divide-y divide-slate-100">
             {data.entries.map((e) => (
               <li key={e.id} className="flex items-start justify-between gap-3 px-4 py-2.5 text-sm">
-                <div className="min-w-0"><p className="text-slate-800">{e.reason}</p><p className="text-xs text-slate-500">{ago(e.createdAt)}</p></div>
+                <div className="min-w-0"><p className="text-slate-800">{e.reason}</p><p className="text-xs text-slate-500">{ago(e.createdAt)}{e.where ? ` · ${e.where}` : ""}</p></div>
                 <Points value={e.points} />
               </li>
             ))}

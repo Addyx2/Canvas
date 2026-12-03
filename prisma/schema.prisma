@@ -66,26 +66,29 @@ model User {
 /// A product that streams Canvas modules into itself, e.g. Pleasant. It calls
 /// the Canvas API with its client ID and secret, and receives signed webhooks.
 model Platform {
-  id             String    @id @default(cuid())
-  organizationId String
-  name           String
-  clientId       String    @unique
+  id              String    @id @default(cuid())
+  organizationId  String
+  name            String
+  clientId        String    @unique
   /// SHA-256 of the client secret. The secret is shown once, when created or rotated.
-  secretHash     String
+  secretHash      String
   /// Signs webhooks to this platform. Shown once, with the client secret.
-  webhookSecret  String
-  webhookUrl     String?
+  webhookSecret   String
+  webhookUrl      String?
   /// Origins allowed to embed module screens (CSP frame-ancestors).
-  allowedOrigins String[]  @default([])
+  allowedOrigins  String[]  @default([])
   /// Set for systems that sign their requests with their own key instead of a
   /// secret (e.g. Pleasant). Canvas checks requests against this public key set
   /// and signs webhooks to them with its own key.
-  jwksUri        String?
+  jwksUri         String?
   /// The organisation's own Elements app (Gateway and Peak used directly in
   /// the console), rather than an outside system.
-  builtIn        Boolean   @default(false)
-  revokedAt      DateTime?
-  createdAt      DateTime  @default(now())
+  builtIn         Boolean   @default(false)
+  /// Set by Aultrum staff for systems that sign carers in with Aultrum ID, so
+  /// the Aultrum IDs they send can link a carer's Chorals across organisations (D48).
+  sharesAultrumId Boolean   @default(false)
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
 
   organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   installations Installation[]
@@ -202,6 +205,9 @@ model PeakMember {
   streak         Int       @default(0)
   /// When they started with the organisation, if the platform says, for work anniversaries.
   startedAt      DateTime?
+  /// Their Aultrum ID, from a trusted system: links their Chorals across
+  /// organisations, so Chorals move with the carer (D48).
+  aultrumId      String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -215,6 +221,7 @@ model PeakMember {
   pickups      PeakPickup[]
 
   @@unique([installationId, personId])
+  @@index([aultrumId])
 }
 
 /// The points ledger. A balance is the sum of a member's entries; entries are
