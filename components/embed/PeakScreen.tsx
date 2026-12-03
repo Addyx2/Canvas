@@ -1,11 +1,12 @@
 "use client";
 
 import { formatDistanceToNowStrict } from "date-fns";
-import { Award, Banknote, CalendarHeart, Car, Footprints, Mountain, Fuel, Gem, Palmtree, Zap, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, ShoppingBag, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
+import { Award, Banknote, Trophy, CalendarHeart, Car, Footprints, Mountain, Fuel, Gem, Palmtree, Zap, Check, Clock, Copy, Download, ExternalLink, Flame, Gift, GraduationCap, Heart, HeartHandshake, Medal, Moon, ShieldCheck, ShoppingBag, Sparkles, Tag, Users, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { CASHBACK_STATUS, ratePercent, type CashbackState } from "@/lib/peak/cashback-rules";
 import { gemCategoryLabel, tradeable } from "@/lib/peak/gem-categories";
+import { countLabel, GOAL_METRICS, goalWindow, isGoalMetric, ordinal } from "@/lib/peak/passionboard-rules";
 import { choral } from "@/lib/peak/words";
 
 import { usePolling, useEmbedApi } from "./useEmbedApi";
@@ -35,6 +36,13 @@ function BadgeIcon({ badge, className = "h-5 w-5" }: { badge: string; className?
   return <Icon className={className} aria-hidden="true" />;
 }
 
+interface Board {
+  id: string; title: string; metric: string; startsAt: string | null; endsAt: string | null;
+  top: { name: string; count: number; place: number; me: boolean }[];
+  me: { place: number; count: number } | null;
+  people: number;
+}
+
 interface ManagerData {
   view: "manager"; tenantName: string; settings: Settings; rewards: Reward[];
   members: { id: string; personId: string; name: string }[];
@@ -44,6 +52,8 @@ interface ManagerData {
   paidBySystem: boolean;
   badges: Badge[];
   badgeTypes: BadgeType[];
+  passionboard: Board[];
+  goalMetrics: { key: string; label: string }[];
 }
 interface MemberData {
   view: "member"; tenantName: string; settings: Settings; rewards: Reward[];
@@ -54,6 +64,7 @@ interface MemberData {
   offers: Offer[];
   team: { id: string; name: string }[];
   badgeTypes: BadgeType[];
+  passionboard: Board[];
   milestones: { list: { id: string; key: string; title: string; points: number; achievedAt: string }[]; shifts: number; nextShifts: number | null; startedAt: string | null };
   cashback: {
     stores: { id: string; name: string; description: string; rateBps: number; url: string | null }[];
@@ -140,6 +151,8 @@ function Manager({ data, api, refresh }: { data: ManagerData; api: Api; refresh:
           </ul>
         </section>
       ) : null}
+
+      <Passionboard boards={data.passionboard} manage={{ api, refresh, metrics: data.goalMetrics }} />
 
       <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
         <section className={card}>
@@ -334,6 +347,8 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
         </ul>
       </section>
 
+      <Passionboard boards={data.passionboard} />
+
       <Milestones milestones={data.milestones} />
 
       <Gems data={data} busy={busy} redeem={redeem} />
@@ -374,6 +389,112 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
         )}
       </section>
     </div>
+  );
+}
+
+/** Passionboard: a leaderboard set by a goal. Progress towards the goal only, never Chorals. */
+function Passionboard({ boards, manage }: { boards: Board[]; manage?: { api: Api; refresh: () => Promise<void>; metrics: { key: string; label: string }[] } }) {
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState("");
+  const [metric, setMetric] = useState("pickups");
+  const [timed, setTimed] = useState(false);
+  const [startsOn, setStartsOn] = useState("");
+  const [endsOn, setEndsOn] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!manage && boards.length === 0) return null;
+
+  async function act(fn: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      await manage!.refresh();
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That didn't work");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={card}>
+      <h2 className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold">
+        <span className="flex items-center gap-2"><Trophy className="h-4 w-4 text-brand-600" />Passionboard</span>
+        {manage && !adding ? <button className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`} onClick={() => { setAdding(true); setTitle(""); }}>Set a goal</button> : null}
+      </h2>
+      {manage ? <p className="px-4 pt-3 text-xs text-slate-500">Set a goal and the board ranks progress towards it. It never shows anyone&apos;s Chorals, and only people who&apos;ve made a start are listed.</p> : null}
+      {manage && adding ? (
+        <form
+          className="m-4 space-y-3 rounded-xl border border-slate-200 p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act(() => manage.api("/api/embed/peak/goals", { title, metric, startsOn: timed ? startsOn : "", endsOn: timed ? endsOn : "" })).then((ok) => ok && setAdding(false));
+          }}
+        >
+          <label className="block text-xs font-medium text-slate-600">Goal
+            <input value={title} onChange={(e) => setTitle(e.target.value)} required minLength={2} maxLength={80} placeholder="Who covers the most open shifts this month?" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500" />
+          </label>
+          <label className="block text-xs font-medium text-slate-600">Counts
+            <select value={metric} onChange={(e) => setMetric(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+              {manage.metrics.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+            </select>
+          </label>
+          <fieldset className="flex gap-4 text-xs text-slate-700">
+            <legend className="sr-only">When</legend>
+            <label className="flex items-center gap-1.5"><input type="radio" checked={!timed} onChange={() => setTimed(false)} />All time</label>
+            <label className="flex items-center gap-1.5"><input type="radio" checked={timed} onChange={() => setTimed(true)} />Between dates</label>
+          </fieldset>
+          {timed ? (
+            <div className="flex flex-wrap gap-3">
+              <label className="text-xs font-medium text-slate-600">From<input type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} required className="mt-1 block rounded-lg border border-slate-300 px-3 py-1.5 text-sm" /></label>
+              <label className="text-xs font-medium text-slate-600">To<input type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} required className="mt-1 block rounded-lg border border-slate-300 px-3 py-1.5 text-sm" /></label>
+            </div>
+          ) : null}
+          {metric === "pickups" ? <p className="text-xs text-slate-500">A picked-up shift counts once it&apos;s completed.</p> : null}
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy} className={`${btn} bg-ink text-white hover:bg-slate-800`}>Set goal</button>
+            <button type="button" onClick={() => setAdding(false)} className={`${btn} text-slate-600 hover:bg-slate-50`}>Cancel</button>
+          </div>
+        </form>
+      ) : null}
+      <Notice message={error} />
+      {boards.length === 0 ? (
+        <p className="p-6 text-sm text-slate-500">No goals yet. Set one, such as the most open shifts picked up this month.</p>
+      ) : (
+        <div className="grid gap-4 p-4 md:grid-cols-2">
+          {boards.map((b) => (
+            <div key={b.id} className="rounded-xl border border-slate-200">
+              <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900">{b.title}</p>
+                  <p className="text-xs text-slate-500">{isGoalMetric(b.metric) ? GOAL_METRICS[b.metric].label : b.metric} · {goalWindow(b)}</p>
+                </div>
+                {manage ? <button className="shrink-0 text-xs font-medium text-slate-500 hover:text-red-700" disabled={busy} onClick={() => void act(() => manage.api(`/api/embed/peak/goals/${b.id}`, {}))}>End</button> : null}
+              </div>
+              {b.top.length === 0 ? (
+                <p className="px-3 py-4 text-xs text-slate-500">Nobody yet. The first to make a start leads.</p>
+              ) : (
+                <ol className="divide-y divide-slate-100">
+                  {b.top.map((s) => (
+                    <li key={`${s.place}-${s.name}`} className={`flex items-center justify-between gap-3 px-3 py-2 text-sm ${s.me ? "bg-brand-50" : ""}`}>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${s.place === 1 ? "bg-amber-100 text-amber-800" : s.place === 2 ? "bg-slate-200 text-slate-700" : s.place === 3 ? "bg-orange-100 text-orange-800" : "bg-slate-50 text-slate-500"}`}>{s.place}</span>
+                        <span className="truncate font-medium text-slate-900">{s.name}{s.me ? <span className="ml-1 text-xs font-normal text-brand-700">(you)</span> : null}</span>
+                      </span>
+                      <span className="shrink-0 text-xs tabular-nums text-slate-600">{countLabel(b.metric, s.count)}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {b.me ? <p className="border-t border-slate-100 bg-brand-50 px-3 py-2 text-xs text-brand-800">You&apos;re {ordinal(b.me.place)} with {countLabel(b.metric, b.me.count)}.</p> : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 

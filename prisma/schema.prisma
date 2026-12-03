@@ -212,6 +212,7 @@ model PeakMember {
   offerClaims  PartnerOfferClaim[]
   cashbacks    CashbackEarning[]
   milestones   PeakMilestone[]
+  pickups      PeakPickup[]
 
   @@unique([installationId, personId])
 }
@@ -565,4 +566,38 @@ model PeakMilestone {
   member PeakMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@unique([memberId, key])
+}
+
+/// A carer picked up an open shift (their request approved, or an offer
+/// accepted). Counted for Passionboard goals; earns no Chorals by itself.
+model PeakPickup {
+  id             String   @id @default(cuid())
+  installationId String
+  memberId       String
+  /// The platform's shift ID, so a pick-up counts once.
+  shiftId        String
+  pickedAt       DateTime @default(now())
+
+  member PeakMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([installationId, shiftId])
+  @@index([installationId, pickedAt])
+}
+
+/// Passionboard: a leaderboard set by a goal (D47 in Flowstate's decisions).
+/// It ranks progress towards the goal only, never anyone's Chorals.
+model PeakGoal {
+  id             String    @id @default(cuid())
+  installationId String
+  title          String
+  /// What's counted: pickups, shifts, on_time, praise or recognition (lib/peak/passionboard-rules.ts).
+  metric         String
+  /// Both empty: all time. Otherwise the window the goal runs over.
+  startsAt       DateTime?
+  endsAt         DateTime?
+  active         Boolean   @default(true)
+  createdBy      String
+  createdAt      DateTime  @default(now())
+
+  @@index([installationId, active])
 }
