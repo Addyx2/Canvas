@@ -211,14 +211,15 @@ model PeakMember {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  installation Installation        @relation(fields: [installationId], references: [id], onDelete: Cascade)
-  entries      PeakEntry[]
-  redemptions  PeakRedemption[]
-  badges       PeakBadge[]
-  offerClaims  PartnerOfferClaim[]
-  cashbacks    CashbackEarning[]
-  milestones   PeakMilestone[]
-  pickups      PeakPickup[]
+  installation  Installation        @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  entries       PeakEntry[]
+  redemptions   PeakRedemption[]
+  badges        PeakBadge[]
+  offerClaims   PartnerOfferClaim[]
+  cashbacks     CashbackEarning[]
+  cashbackLinks CashbackLink[]
+  milestones    PeakMilestone[]
+  pickups       PeakPickup[]
 
   @@unique([installationId, personId])
   @@index([aultrumId])
@@ -529,6 +530,8 @@ model CashbackPartner {
   /// The flat rate, in basis points: 300 is 3% back on every purchase.
   rateBps     Int
   url         String?
+  /// The cashback provider's own ID for this store, so its purchases match it.
+  merchantRef String?  @unique
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -607,4 +610,39 @@ model PeakGoal {
   createdAt      DateTime  @default(now())
 
   @@index([installationId, active])
+}
+
+/// A cashback provider (card-linking or similar) that reports carers'
+/// purchases at partner stores. Provider-neutral: docs/CASHBACK_PROVIDER.md.
+model CashbackProvider {
+  id            String   @id @default(cuid())
+  name          String
+  /// Where a carer links a card on the provider's own page; Canvas adds ?ref=<link ref>&return=<url>.
+  linkUrl       String
+  /// Signs the provider's reports to Canvas (HMAC), sealed (lib/seal.ts). Shown once.
+  signingSecret String
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  links CashbackLink[]
+}
+
+/// A carer's link with the provider. Canvas gives the provider an opaque
+/// reference, never the carer's name; the provider keeps the card. Canvas
+/// only ever holds the last four digits, to show which card is linked.
+model CashbackLink {
+  id         String    @id @default(cuid())
+  providerId String
+  memberId   String
+  /// Opaque, random: what the provider sends back with each purchase.
+  ref        String    @unique
+  last4      String?
+  linkedAt   DateTime?
+  removedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  provider CashbackProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  member   PeakMember       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
 }

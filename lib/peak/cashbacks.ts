@@ -14,9 +14,15 @@ export class CashbackError extends Error {}
 
 /** Records a purchase and its cashback. A reference seen before isn't counted again. */
 export async function recordPurchase(input: { partnerId: string; installationId: string; personId: string; spendPence: number; purchasedAt: Date; reference: string }) {
+  const member = await prisma.peakMember.findFirst({ where: { installationId: input.installationId, personId: input.personId } });
+  return recordForMember({ ...input, memberId: member?.id ?? null });
+}
+
+/** The same, for a member already known (e.g. from their card link). */
+export async function recordForMember(input: { partnerId: string; memberId: string | null; spendPence: number; purchasedAt: Date; reference: string }) {
   const [partner, member] = await Promise.all([
     prisma.cashbackPartner.findUnique({ where: { id: input.partnerId } }),
-    prisma.peakMember.findFirst({ where: { installationId: input.installationId, personId: input.personId } }),
+    input.memberId ? prisma.peakMember.findUnique({ where: { id: input.memberId } }) : null,
   ]);
   if (!partner) throw new CashbackError("That partner store doesn't exist.");
   if (!member) throw new CashbackError("That person isn't in Peak.");
@@ -26,7 +32,7 @@ export async function recordPurchase(input: { partnerId: string; installationId:
   const earning = await prisma.cashbackEarning.create({
     data: {
       partnerId: partner.id,
-      installationId: input.installationId,
+      installationId: member.installationId,
       memberId: member.id,
       reference: input.reference,
       spendPence: input.spendPence,
