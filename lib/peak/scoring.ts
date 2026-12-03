@@ -42,7 +42,7 @@ async function score(installation: Installation, type: string, data: Record<stri
   const personId = text(data.personId);
   if (!personId) return { scored: [], ignored: "No personId" };
   const name = text(data.name);
-  const member = await memberFor(installation.id, personId, name);
+  const member = await memberFor(installation.id, personId, name, text(data.aultrumId));
   const startedAt = startDate(data.startedAt);
   if (startedAt && member.startedAt?.getTime() !== startedAt.getTime()) await prisma.peakMember.update({ where: { id: member.id }, data: { startedAt } });
   const scored: ScoreResult["scored"] = [];

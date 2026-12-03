@@ -28,6 +28,8 @@ export const embedTokenSchema = z.object({
     /** "member" shows only the person's own view, e.g. a carer's Peak points. */
     role: z.enum(["manager", "member"]).default("manager"),
     personId: z.string().min(1).max(200).optional(),
+    /** A member's Aultrum ID, so their Chorals follow them between organisations. */
+    aultrumId: z.string().min(1).max(200).optional(),
   }),
 });
 
