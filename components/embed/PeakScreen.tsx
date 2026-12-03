@@ -70,6 +70,8 @@ interface MemberData {
     stores: { id: string; name: string; description: string; rateBps: number; url: string | null }[];
     purchases: { id: string; cashbackPence: number; spendPence: number; purchasedAt: string; status: CashbackState; partner: { name: string } }[];
     totals: { coming: number; paid: number };
+    /** Null until a cashback provider is connected. */
+    card: { provider: string; linked: boolean; last4: string | null } | null;
   };
 }
 
@@ -358,7 +360,7 @@ function Member({ data, api, refresh }: { data: MemberData; api: Api; refresh: (
 
       <Recognise data={data} api={api} refresh={refresh} />
 
-      <Cashbacks cashback={data.cashback} />
+      <Cashbacks cashback={data.cashback} api={api} />
 
       <Offers offers={data.offers} api={api} refresh={refresh} />
 
@@ -535,8 +537,26 @@ function Milestones({ milestones }: { milestones: MemberData["milestones"] }) {
 }
 
 /** Peak Cashbacks: a flat rate back at partner stores, with nothing to claim. */
-function Cashbacks({ cashback }: { cashback: MemberData["cashback"] }) {
+function Cashbacks({ cashback, api }: { cashback: MemberData["cashback"]; api: ReturnType<typeof useEmbedApi> }) {
+  const [linking, setLinking] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
   if (cashback.stores.length === 0 && cashback.purchases.length === 0) return null;
+  const linkCard = async () => {
+    // Open the tab first so the browser doesn't block it, then point it at the provider.
+    const tab = window.open("", "_blank");
+    setLinking(true);
+    setLinkError(null);
+    try {
+      const { url } = await api<{ url: string }>("/api/embed/peak/cashback/link", {});
+      if (tab) tab.location.href = url;
+      else window.location.href = url;
+    } catch (e) {
+      tab?.close();
+      setLinkError(e instanceof Error ? e.message : "Couldn't open card linking");
+    } finally {
+      setLinking(false);
+    }
+  };
   return (
     <section className={card}>
       <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm font-semibold"><ShoppingBag className="h-4 w-4 text-brand-600" />Cashbacks</h2>
@@ -545,6 +565,22 @@ function Cashbacks({ cashback }: { cashback: MemberData["cashback"] }) {
         <div><p className="font-mono text-2xl font-bold tabular-nums text-emerald-700">{pounds(cashback.totals.paid)}</p><p className="text-xs text-slate-500">paid to you</p></div>
         <p className="col-span-2 text-xs text-slate-500">Shop as usual at these stores and money comes back to you, with nothing to claim. It comes from the store, not your employer, and only you see it.</p>
       </div>
+      {cashback.card ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+          {cashback.card.linked ? (
+            <p className="flex items-center gap-1.5 text-sm text-slate-800"><Check className="h-4 w-4 text-emerald-600" />{cashback.card.last4 ? `Card ending ${cashback.card.last4} linked` : "Your card is linked"}</p>
+          ) : (
+            <p className="text-sm text-slate-700">Link the card you shop with and cashback is tracked for you.</p>
+          )}
+          <button type="button" className={`${btn} ${cashback.card.linked ? "border border-slate-300 text-slate-700 hover:bg-slate-50" : "bg-ink text-white hover:bg-slate-800"}`} disabled={linking} onClick={() => void linkCard()}>
+            {linking ? "Opening…" : cashback.card.linked ? "Change card" : "Link a card"}<ExternalLink className="h-3.5 w-3.5" />
+          </button>
+          <p className="w-full text-xs text-slate-500">You link it on {cashback.card.provider}&apos;s own page. Your card details go to them, never to Peak or your employer.</p>
+          {linkError ? <p role="alert" className="w-full text-xs text-red-700">{linkError}</p> : null}
+        </div>
+      ) : (
+        <p className="border-b border-slate-100 px-4 py-3 text-xs text-slate-500">Prototype: card linking isn&apos;t open yet, so purchases are added when a store reports them.</p>
+      )}
       {cashback.stores.length > 0 ? (
         <ul className="divide-y divide-slate-100">
           {cashback.stores.map((s) => (
