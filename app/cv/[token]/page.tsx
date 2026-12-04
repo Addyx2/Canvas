@@ -79,7 +79,7 @@ export default async function PeakCvPage({ params, searchParams }: { params: Pro
       ) : null}
 
       <footer className="mt-8 border-t border-slate-200 pt-3 text-xs text-slate-500">
-        Built by Peak from records kept by the employers named, as of {v.asOf}. It shows work done, never anything about the people cared for. The carer chooses what&apos;s on it and who sees it. Prototype.
+        Built by Peak from records kept by the employers named, as of {v.asOf}. It shows work done, never anything about the people cared for. The carer chooses what&apos;s on it and who sees it. Beta.
       </footer>
     </main>
   );

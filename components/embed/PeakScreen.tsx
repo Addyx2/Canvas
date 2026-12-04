@@ -582,7 +582,7 @@ function Cashbacks({ cashback, api }: { cashback: MemberData["cashback"]; api: R
           {linkError ? <p role="alert" className="w-full text-xs text-red-700">{linkError}</p> : null}
         </div>
       ) : (
-        <p className="border-b border-slate-100 px-4 py-3 text-xs text-slate-500">Prototype: card linking isn&apos;t open yet, so purchases are added when a store reports them.</p>
+        <p className="border-b border-slate-100 px-4 py-3 text-xs text-slate-500">Beta: card linking isn&apos;t open yet, so purchases are added when a store reports them.</p>
       )}
       {cashback.stores.length > 0 ? (
         <ul className="divide-y divide-slate-100">
