@@ -82,7 +82,7 @@ export default async function CashbacksPage() {
       <Card className="space-y-3 p-5">
         <h2 className="font-display text-lg font-semibold">Record a purchase</h2>
         <p className="text-sm text-slate-600">
-          {connected ? "The provider reports card purchases itself. Record here only purchases a store reports directly." : "Prototype: a cashback provider isn't connected yet. Until it is, record purchases a store reports here."} Each store reference counts once. Cashback starts as on its way, becomes due once the return window has passed, then paid.
+          {connected ? "The provider reports card purchases itself. Record here only purchases a store reports directly." : "Beta: a cashback provider isn't connected yet. Until it is, record purchases a store reports here."} Each store reference counts once. Cashback starts as on its way, becomes due once the return window has passed, then paid.
         </p>
         {partners.some((p) => p.active) && members.length ? (
           <PurchaseForm
