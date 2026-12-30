@@ -256,6 +256,7 @@ test("a caller is told it's an AI first, asks something, and the enquiry reaches
   await arrives(id, session);
   await arrives(id, session);
   assert.equal(accepted.length, 1, "answered once, however often OpenAI says so");
+  await until("the greeting", () => sentTo(session, "instructions").length);
   assert.deepEqual([accepted[0]!.session.type, accepted[0]!.session.model, accepted[0]!.session.delegation], ["live", "gpt-live-1.2", { type: "client" }]);
   assert.match(accepted[0]!.session.instructions, /Brightwater Care[\s\S]*can't book, change or cancel anything/);
   heard(session, "Hello, how can I help?", "output");
