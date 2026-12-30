@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { recordAudit } from "@/lib/audit";
+import { removeMembership } from "@/lib/aultrum-id";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { normalisePhone } from "@/lib/gateway/directory";
@@ -51,7 +52,11 @@ export async function removePersonAction(formData: FormData): Promise<void> {
   await prisma.person.delete({ where: { id: person.id } });
   await forgetPerson(user.organizationId, person.id);
   // A carer's sign-in stops working with them.
-  await prisma.user.updateMany({ where: { organizationId: user.organizationId, personId: person.id, role: "CARER" }, data: { sessionVersion: { increment: 1 }, lockedUntil: new Date("2999-01-01") } });
+  const theirs = { organizationId: user.organizationId, personId: person.id, role: "CARER" as const };
+  await prisma.user.updateMany({ where: theirs, data: { sessionVersion: { increment: 1 }, lockedUntil: new Date("2999-01-01") } });
+  for (const { aultrumSub } of await prisma.user.findMany({ where: { ...theirs, aultrumSub: { not: null } }, select: { aultrumSub: true } })) {
+    await removeMembership(aultrumSub!, user.organizationId);
+  }
   await recordAudit(user, { action: "person.remove", summary: `Removed ${person.name} from People` });
   revalidatePath("/people");
 }

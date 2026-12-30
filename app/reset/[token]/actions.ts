@@ -8,13 +8,11 @@ import { hashPassword } from "@/lib/auth";
 import { consume } from "@/lib/auth-tokens";
 import { prisma } from "@/lib/db";
 import { allow, clientIp, LIMITS, TOO_MANY } from "@/lib/rate-limit";
+import { isRemoved } from "@/lib/sign-in";
 
 export interface ResetState {
   error?: string;
 }
-
-// Removing a carer from People locks their sign-in until this date; a reset must not undo that.
-const REMOVED_LOCK = new Date("2100-01-01");
 
 export async function resetPasswordAction(_prev: ResetState, formData: FormData): Promise<ResetState> {
   const password = z.string().min(10, "Use at least 10 characters").safeParse(String(formData.get("password") ?? ""));
@@ -23,7 +21,6 @@ export async function resetPasswordAction(_prev: ResetState, formData: FormData)
   const userId = await consume(String(formData.get("token") ?? ""), "reset_password");
   if (!userId) return { error: "This link has expired or was already used. Ask for a new one." };
   const existing = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-  const removed = !!existing.lockedUntil && existing.lockedUntil > REMOVED_LOCK;
   const user = await prisma.user.update({
     where: { id: userId },
     data: {
@@ -31,7 +28,10 @@ export async function resetPasswordAction(_prev: ResetState, formData: FormData)
       // Every other session ends: whoever had the old password is signed out.
       sessionVersion: { increment: 1 },
       failedLoginCount: 0,
-      ...(removed ? {} : { lockedUntil: null }),
+      // Removing a carer locks their sign-in; a reset must not undo that.
+      ...(isRemoved(existing) ? {} : { lockedUntil: null }),
+      // So is an Aultrum ID they may have linked. The owner confirms theirs again with the new password.
+      aultrumSub: null,
       // Opening the emailed link proves the inbox is theirs.
       emailVerified: true,
     },

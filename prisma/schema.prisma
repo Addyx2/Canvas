@@ -52,6 +52,8 @@ model User {
   failedLoginCount Int       @default(0)
   lockedUntil      DateTime?
   lastLoginAt      DateTime?
+  /// The Aultrum ID (its sub) they sign in with, once linked.
+  aultrumSub       String?   @unique
   /// False until someone who signed up opens the link emailed to them.
   /// Defaults to true so accounts made before verification existed, and
   /// people who join through an invite, are not locked out.

@@ -1,10 +1,14 @@
 import Link from "next/link";
 
+import { subtleButtonClass } from "@/components/ui";
+import { aultrumIdAvailable } from "@/lib/aultrum-id";
 import { hashSecret } from "@/lib/credentials";
 import { prisma } from "@/lib/db";
+import { inviteOpen } from "@/lib/sign-in";
 
-import { AuthShell } from "../../AuthShell";
+import { AuthShell, OrDivider } from "../../AuthShell";
 import { AcceptForm } from "./AcceptForm";
+import { acceptWithAultrumAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Join your team" };
@@ -12,7 +16,8 @@ export const metadata = { title: "Join your team" };
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const invite = await prisma.invite.findUnique({ where: { tokenHash: hashSecret(token) }, include: { organization: true } });
-  const valid = invite && !invite.acceptedAt && invite.expiresAt > new Date();
+  const valid = inviteOpen(invite);
+  const withAultrum = valid && (await aultrumIdAvailable());
   return (
     <AuthShell>
       {valid ? (
@@ -22,7 +27,18 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
             {invite.invitedBy} invited you, {invite.name.split(" ")[0]}.{" "}
             {invite.role === "CARER" ? "You'll see your Peak Chorals and can ask for rewards." : "You'll run Gateway and Peak with your team."}
           </p>
-          <div className="mt-8"><AcceptForm token={token} email={invite.email} /></div>
+          <div className="mt-8">
+            {withAultrum ? (
+              <>
+                <form action={acceptWithAultrumAction}>
+                  <input type="hidden" name="token" value={token} />
+                  <button type="submit" className={`${subtleButtonClass} w-full py-2.5`}>Join with Aultrum ID</button>
+                </form>
+                <OrDivider />
+              </>
+            ) : null}
+            <AcceptForm token={token} email={invite.email} />
+          </div>
         </>
       ) : (
         <>

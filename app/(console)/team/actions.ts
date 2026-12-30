@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { recordAudit } from "@/lib/audit";
+import { removeMembership } from "@/lib/aultrum-id";
 import { requireAdmin } from "@/lib/auth";
 import { hashSecret } from "@/lib/credentials";
 import { prisma } from "@/lib/db";
@@ -66,7 +67,7 @@ export async function inviteAction(_prev: InviteFormState, formData: FormData): 
   const sent = await sendEmail({
     to: email,
     subject: `${user.name} invited you to ${user.organization.name} on Aultrum Elements`,
-    text: `Hi ${name.split(" ")[0]},\n\n${user.name} invited you to ${user.organization.name} on Aultrum Elements, where you can ${what}.\n\nOpen this link to choose a password and join:\n\n${link}\n\nThe link works once and lasts ${INVITE_DAYS} days.`,
+    text: `Hi ${name.split(" ")[0]},\n\n${user.name} invited you to ${user.organization.name} on Aultrum Elements, where you can ${what}.\n\nOpen this link to join:\n\n${link}\n\nThe link works once and lasts ${INVITE_DAYS} days.`,
   });
   return {
     ok: sent ? `Invite emailed to ${email}. You can also send them this link; it works once and expires in ${INVITE_DAYS} days.` : `Send ${name} this link. It works once and expires in ${INVITE_DAYS} days.`,
@@ -86,6 +87,7 @@ export async function removeUserAction(formData: FormData): Promise<void> {
   if (!target || target.id === user.id) return;
   if (target.role === "ADMIN" && (await prisma.user.count({ where: { organizationId: user.organizationId, role: "ADMIN" } })) <= 1) return;
   await prisma.user.delete({ where: { id: target.id } });
+  if (target.aultrumSub) await removeMembership(target.aultrumSub, user.organizationId);
   await recordAudit(user, { action: "team.remove", summary: `Removed ${target.name} (${target.email})` });
   revalidatePath("/team");
 }

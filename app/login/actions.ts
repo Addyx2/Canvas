@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 
 import { recordAudit } from "@/lib/audit";
 import { homeFor, requireSignedIn, setSessionCookie, verifyPassword } from "@/lib/auth";
-import { LOCKOUT_MINUTES, MAX_FAILED_LOGINS, SESSION_COOKIE } from "@/lib/constants";
+import { SESSION_COOKIE } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { allow, clientIp, LIMITS, TOO_MANY } from "@/lib/rate-limit";
+import { passwordProblem, recordSignIn } from "@/lib/sign-in";
 import { safeNextPath } from "@/lib/utils";
 import { loginSchema } from "@/lib/validation";
 
@@ -33,30 +34,10 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     return fail("Incorrect email or password");
   }
 
-  if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-    const minutes = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60_000);
-    return fail(`Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`);
-  }
+  const problem = await passwordProblem(user, parsed.data.password);
+  if (problem) return fail(problem);
 
-  if (!(await verifyPassword(parsed.data.password, user.passwordHash))) {
-    const failed = user.failedLoginCount + 1;
-    const lock = failed >= MAX_FAILED_LOGINS;
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        failedLoginCount: lock ? 0 : failed,
-        lockedUntil: lock ? new Date(Date.now() + LOCKOUT_MINUTES * 60_000) : null,
-      },
-    });
-    if (lock) await recordAudit(user, { action: "auth.locked", summary: `Sign-in locked after ${MAX_FAILED_LOGINS} failed attempts` });
-    return fail("Incorrect email or password");
-  }
-
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date(), failedLoginCount: 0, lockedUntil: null },
-  });
-  await recordAudit(user, { action: "auth.login", summary: "Signed in" });
+  await recordSignIn(user, "Signed in");
   await setSessionCookie(user);
   if (!user.emailVerified) redirect("/verify-email");
   redirect(user.role === "CARER" ? homeFor(user.role) : (safeNextPath(String(formData.get("next") ?? "")) ?? homeFor(user.role)));

@@ -99,3 +99,12 @@ minutes are up.
 Deploys run `scripts/db-deploy.mjs`: it applies the migrations in `prisma/migrations`, then checks the live database matches `prisma/schema.prisma` and stops the deploy if it doesn't. A database from before migrations is marked as at `0_baseline` once.
 
 To change the schema: edit `prisma/schema.prisma`, run `npm run db:migrate -- --name what_changed` (creates the migration and applies it locally), and commit both. CI fails if the schema changes without a migration, or if a migration drops or rewrites data without a `-- destructive: reviewed` line in it.
+
+## Signing in
+
+People sign in with **Aultrum ID** or an Elements password (`lib/aultrum-id.ts`,
+`lib/sign-in.ts`). Elements is Aultrum ID's client `aid_canvas` and proves it
+with its own published key, so there's nothing to set up. The first time,
+someone with an account confirms its password once to link the two: an email
+address alone never opens an account. Invited people can join with either.
+Resetting a password unlinks the Aultrum ID until its owner confirms again.
