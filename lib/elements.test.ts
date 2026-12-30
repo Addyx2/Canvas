@@ -13,7 +13,7 @@ import { readPeakSettings } from "./peak/settings";
 import { seal, unseal } from "./seal";
 
 test("emergencies are spotted, ordinary messages are not", () => {
-  for (const t of ["Mum has fallen and can't get up", "he's not breathing", "Call an ambulance", "I want to report a safeguarding concern", "chest pain", "There's a fire in the kitchen"]) {
+  for (const t of ["Mum has fallen and can't get up", "he's not breathing", "Call an ambulance", "I want to report a safeguarding concern", "chest pain", "There's a fire in the kitchen", "she has chest pains", "he can\u2019t breathe", "I can smell gas"]) {
     assert.equal(looksLikeEmergency(t), true, t);
   }
   for (const t of ["I can't make my shift tomorrow, I'm sick", "Can we get a nurse for Friday night?", "What are your office hours?"]) {

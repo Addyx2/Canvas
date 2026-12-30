@@ -16,7 +16,7 @@
     "db:deploy": "node scripts/db-deploy.mjs",
     "db:check-migrations": "node scripts/check-migrations.mjs",
     "db:migrate": "prisma migrate dev",
-    "test:db": "tsx --test --test-concurrency=1 lib/gateway/*.db-test.ts"
+    "test:db": "tsx --test --test-concurrency=1 lib/gateway/*.db-test.ts lib/gateway/live/*.db-test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

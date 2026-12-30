@@ -1,41 +1,21 @@
-import type { GatewayConversation, Installation } from "@prisma/client";
-
-import { appUrl } from "../utils";
-import { readGatewaySettings } from "./settings";
 import { escapeXml, twiml } from "./twilio";
+
+// What Twilio is told to do on a call. Each step ends the call unless another follows it.
 
 const VOICE = 'voice="Polly.Amy-Neural" language="en-GB"';
 
-export function say(text: string): string {
-  return `<Say ${VOICE}>${escapeXml(text)}</Say>`;
-}
+export const say = (text: string) => `<Say ${VOICE}>${escapeXml(text)}</Say>`;
+export const voice = (...steps: string[]) => twiml(`${steps.join("")}<Hangup/>`);
+export const engaged = () => twiml(`<Reject reason="busy"/>`);
 
-/** Listen for the caller's next words and send them to the turn endpoint. */
-export function gather(installation: Installation, conversationId: string, prompt?: string): string {
-  const action = escapeXml(appUrl(`/api/gateway/${installation.id}/voice/turn?c=${encodeURIComponent(conversationId)}`));
-  return `<Gather input="speech" language="en-GB" speechTimeout="auto" action="${action}" method="POST">${prompt ? say(prompt) : ""}</Gather>`;
-}
+/** Rings the office, showing Gateway's own number, so a diverted office phone can't send the call round in circles. `action` says what's next; Twilio skips it if the caller hangs up first, so `statusUrl` hears either way. */
+export const dialOffice = (number: string, line: string, action: string, statusUrl: string) =>
+  `<Dial answerOnBridge="true" timeout="25" callerId="${escapeXml(line)}" action="${escapeXml(action)}" method="POST"><Number statusCallback="${escapeXml(statusUrl)}" statusCallbackEvent="completed" statusCallbackMethod="POST">${escapeXml(number)}</Number></Dial>`;
 
-/** What to do once a call needs a person: put it through, or promise a call back. */
-export function personNeeded(installation: Installation, conversation: GatewayConversation, lead: string | null): Response {
-  const onCall = readGatewaySettings(installation.settings).onCallPhone;
-  const intro = lead ? say(lead) : "";
-  if (onCall && /^\+\d{8,15}$/.test(onCall)) {
-    return twiml(`${intro}${say("Putting you through now.")}<Dial timeout="25">${escapeXml(onCall)}</Dial>${say("Sorry, nobody could answer. A member of the team will call you back as soon as possible.")}<Hangup/>`);
-  }
-  void conversation;
-  return twiml(`${intro}${say("A member of the team will call you back as soon as possible. Goodbye.")}<Hangup/>`);
-}
+/** Puts the caller through to the voice, over the internet. */
+export const talkOn = (sip: string, opts: { seconds: number; action: string; statusUrl: string }) =>
+  `<Dial answerOnBridge="true" timeout="15" timeLimit="${opts.seconds}" action="${escapeXml(opts.action)}" method="POST"><Sip statusCallback="${escapeXml(opts.statusUrl)}" statusCallbackEvent="completed" statusCallbackMethod="POST">${escapeXml(sip)}</Sip></Dial>`;
 
-/** After a turn: answer and listen again, put the caller through, or end the call. */
-export function respond(installation: Installation, conversation: GatewayConversation, reply: string | null): Response {
-  if (conversation.status === "NEEDS_PERSON" || conversation.status === "WITH_PERSON") return personNeeded(installation, conversation, reply);
-  if (conversation.status === "CLOSED") return twiml(`${say(reply ?? "Thank you for calling. Goodbye.")}<Hangup/>`);
-  return twiml(`${gather(installation, conversation.id, reply ?? "Is there anything else?")}${say("Thank you for calling. Goodbye.")}<Hangup/>`);
-}
-
-/** Keep the caller company while a slow turn finishes, then pick up its answer. */
-export function holdOn(installation: Installation, conversationId: string, attempt: number, phrase: string): Response {
-  const url = escapeXml(appUrl(`/api/gateway/${installation.id}/voice/wait?c=${encodeURIComponent(conversationId)}&n=${attempt}`));
-  return twiml(`${say(phrase)}<Redirect method="POST">${url}</Redirect>`);
-}
+/** Asks for a message in the caller's own words. With no words, carries on to what follows. */
+export const askForMessage = (prompt: string, action: string) =>
+  `<Gather input="speech" language="en-GB" speechTimeout="3" timeout="8" actionOnEmptyResult="true" action="${escapeXml(action)}" method="POST">${say(prompt)}</Gather>`;

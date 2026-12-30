@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/db";
 import { authorizeEmbed, embedDenied, embedJson, isManager } from "@/lib/embed-auth";
+import { asMessages } from "@/lib/gateway/live/lines";
 import { GatewayError, handBack, markFollowedUp, staffClose, staffReply, takeOver } from "@/lib/gateway/conversations";
 
 export const dynamic = "force-dynamic";
@@ -13,13 +14,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ conv
   const { conversationId } = await params;
   const c = await prisma.gatewayConversation.findFirst({
     where: { id: conversationId, installationId: ctx.installation.id },
-    include: { messages: { orderBy: { createdAt: "asc" }, take: 300 } },
+    include: { messages: { orderBy: { createdAt: "asc" }, take: 300 }, call: true },
   });
   if (!c) return embedJson(ctx, { error: "That conversation no longer exists." }, 404);
+  // While Gateway is on the phone, what has been said so far.
+  const live = c.call && c.call.status !== "ENDED" ? asMessages(c.call).map((m, i) => ({ id: `live-${i}`, staffName: null, ...m })) : [];
   return embedJson(ctx, {
     conversation: {
       id: c.id,
       channel: c.channel,
+      onCall: !!c.call && c.call.status !== "ENDED",
       contact: c.channel === "WEBCHAT" ? "Web chat visitor" : c.contact,
       contactName: c.contactName,
       intent: c.intent,
@@ -29,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ conv
       staffName: c.staffName,
       followUp: c.followUp && !c.followUpDoneAt,
       createdAt: c.createdAt,
-      messages: c.messages.map((m) => ({ id: m.id, sender: m.sender, body: m.body, staffName: m.staffName, createdAt: m.createdAt })),
+      messages: [...c.messages, ...live].map((m) => ({ id: m.id, sender: m.sender, body: m.body, staffName: m.staffName, createdAt: m.createdAt })),
     },
   });
 }

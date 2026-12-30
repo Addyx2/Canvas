@@ -11,7 +11,7 @@ type Channel = "WEBCHAT" | "SMS" | "VOICE";
 interface Summary {
   id: string; channel: Channel; contact: string; contactName: string | null; intent: string; status: Status;
   summary: string | null; handoverReason: string | null; staffName: string | null; lastMessageAt: string; preview: string;
-  followUp: boolean;
+  followUp: boolean; onCall: boolean;
 }
 interface Detail extends Omit<Summary, "preview" | "lastMessageAt"> {
   createdAt: string;
@@ -24,6 +24,7 @@ const STATUS: Record<Status, { label: string; className: string }> = {
   WITH_AI: { label: "Gateway answering", className: "bg-emerald-50 text-emerald-800" },
   CLOSED: { label: "Closed", className: "bg-slate-100 text-slate-600" },
 };
+const badge = (c: { status: Status; onCall: boolean }) => (c.onCall && c.status === "WITH_AI" ? { label: "On the phone now", className: "bg-emerald-50 text-emerald-800" } : STATUS[c.status]);
 const INTENT: Record<string, string> = { ENQUIRY: "Enquiry", MESSAGE: "Message", EMERGENCY: "Possible emergency", OTHER: "Other", ABSENCE: "Message", COVER_REQUEST: "Enquiry" };
 const ChannelIcon = ({ channel }: { channel: Channel }) =>
   channel === "VOICE" ? <Phone className="h-3.5 w-3.5" /> : channel === "SMS" ? <MessageSquare className="h-3.5 w-3.5" /> : <Globe className="h-3.5 w-3.5" />;
@@ -76,7 +77,7 @@ export function GatewayInbox({ token }: { token: string }) {
                     <span className="shrink-0 text-xs text-slate-400">{formatDistanceToNowStrict(new Date(c.lastMessageAt))}</span>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-slate-500">{c.summary ?? c.preview}</p>
-                  <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS[c.status].className}`}>{STATUS[c.status].label}</span>
+                  <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge(c).className}`}>{badge(c).label}</span>
                 </button>
               </li>
             ))}
@@ -131,13 +132,13 @@ function Conversation({ id, api, onBack, onChange }: { id: string; api: ReturnTy
           {c.followUp ? (
             <button className={`${btn} bg-amber-500 text-white hover:bg-amber-600`} disabled={busy} onClick={() => act({ action: "followed_up" })}>Mark followed up</button>
           ) : null}
-          {c.status === "WITH_AI" || c.status === "NEEDS_PERSON" ? (
+          {!c.onCall && (c.status === "WITH_AI" || c.status === "NEEDS_PERSON") ? (
             <button className={`${btn} bg-ink text-white hover:bg-slate-800`} disabled={busy} onClick={() => act({ action: "take_over" })}><Hand className="h-4 w-4" />Take over</button>
           ) : null}
-          {c.status === "WITH_PERSON" || c.status === "NEEDS_PERSON" ? (
+          {c.channel !== "VOICE" && (c.status === "WITH_PERSON" || c.status === "NEEDS_PERSON") ? (
             <button className={`${btn} border border-slate-300 text-slate-700 hover:bg-slate-50`} disabled={busy} onClick={() => act({ action: "hand_back" })}><Undo2 className="h-4 w-4" />Hand back to Gateway</button>
           ) : null}
-          {!closed ? <button className={`${btn} text-slate-600 hover:bg-slate-50`} disabled={busy} onClick={() => act({ action: "close" })}><X className="h-4 w-4" />Close</button> : null}
+          {!closed && !c.onCall ? <button className={`${btn} text-slate-600 hover:bg-slate-50`} disabled={busy} onClick={() => act({ action: "close" })}><X className="h-4 w-4" />Close</button> : null}
         </div>
       </header>
 
@@ -160,7 +161,9 @@ function Conversation({ id, api, onBack, onChange }: { id: string; api: ReturnTy
       </div>
 
       {problem ? <p role="status" className="mx-4 mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{problem}</p> : null}
-      {!closed ? (
+      {c.onCall ? (
+        <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">This call is still going on. You can reply once it ends.</p>
+      ) : !closed ? (
         <form className="flex gap-2 border-t border-slate-100 p-3" onSubmit={(e) => { e.preventDefault(); void act({ action: "reply", text }); }}>
           <label className="sr-only" htmlFor="gateway-reply">Reply</label>
           <textarea id="gateway-reply" value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={1500}

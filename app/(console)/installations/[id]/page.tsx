@@ -5,6 +5,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { aiAvailable } from "@/lib/gateway/agent";
+import { liveReady } from "@/lib/gateway/live/openai";
 import { readGatewaySettings } from "@/lib/gateway/settings";
 import { findModule } from "@/lib/modules";
 import { ensureRewards } from "@/lib/peak/ledger";
@@ -75,6 +76,8 @@ function GatewaySettings({ installation, standalone, isAdmin }: { installation: 
             tenantName={installation.tenantName}
             about={s.about}
             onCallPhone={s.onCallPhone}
+            calls={s.calls}
+            canTalk={liveReady()}
             webchat={s.webchat}
             alertEmails={s.alertEmails}
             urgentSms={s.urgentSms}

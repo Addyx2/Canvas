@@ -1,10 +1,10 @@
 import type { GatewayConversation } from "@prisma/client";
-import { after } from "next/server";
 
 import { prisma } from "../db";
 import { sendEmail } from "../email";
 import { appUrl } from "../utils";
 import { normalisePhone } from "./directory";
+import { later } from "./later";
 import { readGatewaySettings, serviceNameOf, twilioCredentials } from "./settings";
 import { sendSms } from "./twilio";
 
@@ -117,11 +117,5 @@ export async function sendAlert(c: GatewayConversation, alert: Alert): Promise<v
 
 /** Alerts go out after the reply, so callers and chatters aren't kept waiting. */
 export function alertTeam(c: GatewayConversation, alert: Alert): void {
-  const task = () => sendAlert(c, alert).catch((error) => console.error("gateway alert failed", error));
-  try {
-    after(task);
-  } catch {
-    // Outside a request (scripts and tests): send now.
-    void task();
-  }
+  later(() => sendAlert(c, alert));
 }

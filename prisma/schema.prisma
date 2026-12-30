@@ -376,6 +376,7 @@ model GatewayConversation {
 
   installation Installation     @relation(fields: [installationId], references: [id], onDelete: Cascade)
   messages     GatewayMessage[]
+  call         GatewayCall?
 
   @@index([installationId, status, lastMessageAt])
   @@index([installationId, contact])
@@ -392,6 +393,45 @@ model GatewayMessage {
   conversation GatewayConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, createdAt])
+}
+
+/// A phone call on Gateway's number: who is on it now, and what was said while
+/// Gateway talks. Once Gateway leaves, what was said is kept as the
+/// conversation's messages instead.
+model GatewayCall {
+  id             String    @id @default(cuid())
+  conversationId String    @unique
+  /// Gateway's number they rang.
+  line           String
+  /// OFFICE (ringing or with the office) | RINGING (waiting for the voice) |
+  /// TALKING (Gateway is on it) | MESSAGE (leaving a message) | ENDED
+  status         String    @default("OFFICE")
+  /// OpenAI's id for the conversation.
+  sessionId      String?   @unique
+  /// Which server is listening, and the one-time word that lets the next take over.
+  holder         String?
+  relay          String?
+  /// [{ who: "caller" | "gateway", text, at }], and how far into the call each side is kept, in ms.
+  lines          Json      @default("[]")
+  callerMs       Int       @default(0)
+  gatewayMs      Int       @default(0)
+  /// Requests already being dealt with, so one heard twice is done once.
+  handled        String[]  @default([])
+  /// OFFICE: put them through next. THROUGH: the office answered.
+  next           String?
+  /// Whether they've been told to call 999, and the team alerted.
+  warned         Boolean   @default(false)
+  /// Whether the office has already been rung and didn't answer.
+  officeMissed   Boolean   @default(false)
+  /// Why Gateway didn't pick up, when it didn't.
+  error          String?
+  createdAt      DateTime  @default(now())
+  answeredAt     DateTime?
+  endedAt        DateTime?
+
+  conversation GatewayConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
 }
 
 // ---------------------------------------------------------------- People and team (Elements used on its own)

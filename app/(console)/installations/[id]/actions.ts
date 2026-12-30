@@ -50,6 +50,7 @@ export async function saveGatewaySettingsAction(_prev: FormState, formData: Form
   if (phoneNumber === null) return { error: "Enter your Twilio number in full, e.g. +441234567890." };
   const accountSid = String(formData.get("accountSid") ?? "").trim();
   if (accountSid && !/^AC[0-9a-f]{32}$/i.test(accountSid)) return { error: "A Twilio Account SID starts with AC and has 34 characters." };
+  if (formData.get("calls") !== "gateway" && !onCall && formData.get("calls") !== current.calls) return { error: "Add the office's phone number, so there's somewhere for calls to ring." };
   const newToken = String(formData.get("authToken") ?? "").trim();
   if (newToken && !/^[0-9a-f]{32}$/i.test(newToken)) return { error: "A Twilio auth token has 32 letters and numbers." };
 
@@ -63,6 +64,7 @@ export async function saveGatewaySettingsAction(_prev: FormState, formData: Form
     urgentSms: formData.get("urgentSms") === "on",
     about: String(formData.get("about") ?? ""),
     onCallPhone: onCall,
+    calls: String(formData.get("calls") ?? current.calls),
     webchat: formData.get("webchat") === "on",
     twilio: {
       accountSid,

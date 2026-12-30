@@ -56,6 +56,31 @@ npm run dev -- -p 3200
   minute, texts, AI replies, the number monthly). Nothing is charged until
   Stripe is set up there.
 
+### Gateway on the phone
+
+Calls ring the office until an admin lets Gateway answer (Gateway's settings,
+"Who answers the phone"): always, or only when the office doesn't. Twilio tells
+the caller it's an AI, then connects them to OpenAI's GPT-Live, which does the
+talking (`lib/gateway/live`). When something has to be looked up or passed on,
+OpenAI asks Gateway, and Claude works it out with the same tools it uses for
+texts and web chat. It never books anything. Every word is checked for danger:
+the caller is told to call 999, and the team is alerted while they're still on
+the line. If OpenAI doesn't pick up, the office rings; if nobody does, the
+caller leaves a message. Every call is a conversation in the inbox.
+
+To switch it on, give an OpenAI project access to GPT-Live over SIP, and add a
+webhook in its settings for `live.transport.incoming` to
+`https://canvas.aultrum.co.uk/api/webhooks/openai`. Then set:
+
+- `OPENAI_API_KEY`, `OPENAI_PROJECT_ID`, `OPENAI_WEBHOOK_SECRET`, and
+  `ANTHROPIC_API_KEY` for the look-ups. Without all four, calls ring the office.
+- Optional: `OPENAI_LIVE_MODEL` (`gpt-live-1.2`), `OPENAI_LIVE_VOICE` (`marin`),
+  `GATEWAY_CALLS_PER_DAY` (50 calls with Gateway for one organisation in a day).
+
+Name OpenAI in the privacy notice before switching it on for anyone. A server
+listens for the whole call and hands over to a fresh one before its five
+minutes are up.
+
 ## Changing the database
 
 Deploys run `scripts/db-deploy.mjs`: it applies the migrations in `prisma/migrations`, then checks the live database matches `prisma/schema.prisma` and stops the deploy if it doesn't. A database from before migrations is marked as at `0_baseline` once.

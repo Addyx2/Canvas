@@ -22,7 +22,7 @@ function Result({ state, saved = "Saved." }: { state: FormState; saved?: string 
 }
 
 export function GatewaySettingsForm(props: {
-  id: string; serviceName: string; tenantName: string; about: string; onCallPhone: string; webchat: boolean; alertEmails: string; urgentSms: boolean; standalone: boolean;
+  id: string; serviceName: string; tenantName: string; about: string; onCallPhone: string; calls: "office" | "missed" | "gateway"; canTalk: boolean; webchat: boolean; alertEmails: string; urgentSms: boolean; standalone: boolean;
   accountSid: string; phoneNumber: string; hasToken: boolean;
 }) {
   const [state, action, pending] = useActionState(saveGatewaySettingsAction, {});
@@ -33,11 +33,28 @@ export function GatewaySettingsForm(props: {
         <label className={labelClass}>Name callers hear
           <input name="serviceName" defaultValue={props.serviceName} placeholder={props.tenantName} maxLength={120} className={`${inputClass} mt-1`} />
         </label>
-        <label className={labelClass}>Put calls through to
+        <label className={labelClass}>The office’s phone
           <input name="onCallPhone" defaultValue={props.onCallPhone} placeholder="07700 900123" className={`${inputClass} mt-1`} />
-          <span className="mt-1 block text-xs font-normal text-slate-500">When a caller needs a person. Leave empty to promise a call back instead.</span>
+          <span className="mt-1 block text-xs font-normal text-slate-500">Where calls ring, and where Gateway puts someone who asks for a person. Leave empty and callers leave a message instead.</span>
         </label>
       </div>
+      <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4">
+        <legend className="px-1 text-sm font-semibold text-slate-800">Who answers the phone</legend>
+        {([
+          ["office", "The office", "Calls ring your phone. If nobody answers, callers leave a message for the team. No AI speaks to them."],
+          ["missed", "The office, then Gateway", "Calls ring your phone first. Gateway talks to the caller if nobody answers."],
+          ["gateway", "Gateway", "Gateway talks to every caller, and puts them through when they ask for a person."],
+        ] as const).map(([value, label, hint]) => (
+          <label key={value} className="flex items-start gap-2 text-sm text-slate-700">
+            <input type="radio" name="calls" value={value} defaultChecked={props.calls === value} className="mt-0.5 h-4 w-4" />
+            <span>{label}<span className="block text-xs text-slate-500">{hint}</span></span>
+          </label>
+        ))}
+        <p className="text-xs text-slate-500">
+          Beta. Before they talk to Gateway, callers are told it&apos;s an AI, that it keeps a written note of the call and that they can ask for a person. Gateway never books, changes or cancels anything. Try it yourself before you switch it on.
+        </p>
+        {props.canTalk ? null : <p className="text-xs font-medium text-amber-700">Aultrum hasn&apos;t switched on Gateway&apos;s phone voice yet. Until then, calls ring the office whichever you choose.</p>}
+      </fieldset>
       <label className={labelClass}>What Gateway can tell people
         <textarea name="about" defaultValue={props.about} rows={6} maxLength={4000} className={`${inputClass} mt-1`}
           placeholder={"Office hours: Mon–Fri 8am–6pm.\nAreas: Bristol and South Gloucestershire.\nWhat we do: staff for care homes and home care providers.\nJobs: apply at example.co.uk/jobs"} />

@@ -66,6 +66,7 @@ before(async () => {
   process.env.TWILIO_AUTH_TOKEN = TOKEN;
   delete process.env.ANTHROPIC_API_KEY;
   delete process.env.TWILIO_BUNDLE_SID;
+  process.env.GATEWAY_MESSAGE_MS = "50";
 
   const org = await prisma.organization.create({ data: { name: "Gateway Billing Org" } });
   orgId = org.id;
@@ -132,7 +133,7 @@ test("with no credits, a call is told the team will call back, and noted as a mi
   assert.match(c.handoverReason ?? "", /Missed call/);
 });
 
-test("with credits, a call is answered and its first minute charged", async () => {
+test("with credits, a call's first minute is charged, and with no office phone they leave a message", async () => {
   refuse = false;
   spends.length = 0;
   const res = await voiceRoute(twilioPost(`/api/gateway/${installationId}/voice`, { From: "+447700900666", CallSid: "CAbill2", AccountSid: process.env.TWILIO_ACCOUNT_SID! }), params());

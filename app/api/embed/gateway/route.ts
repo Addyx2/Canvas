@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { authorizeEmbed, embedDenied, embedJson, isManager } from "@/lib/embed-auth";
+import { finishLost } from "@/lib/gateway/calls";
 import { readGatewaySettings, twilioCredentials } from "@/lib/gateway/settings";
 
 export const dynamic = "force-dynamic";
@@ -12,12 +13,13 @@ export async function GET(request: Request) {
   if (!ctx) return embedDenied();
   if (!isManager(ctx.claims)) return embedJson(ctx, { error: "Gateway's inbox is for staff." }, 403);
   const { installation } = ctx;
+  await finishLost(installation.id);
   const [open, closed] = await Promise.all([
     prisma.gatewayConversation.findMany({
       where: { installationId: installation.id, status: { not: "CLOSED" } },
       orderBy: { lastMessageAt: "desc" },
       take: 100,
-      include: { messages: { orderBy: { createdAt: "desc" }, take: 1 } },
+      include: { messages: { orderBy: { createdAt: "desc" }, take: 1 }, call: { select: { status: true } } },
     }),
     prisma.gatewayConversation.findMany({
       where: {
@@ -27,7 +29,7 @@ export async function GET(request: Request) {
       },
       orderBy: { lastMessageAt: "desc" },
       take: 30,
-      include: { messages: { orderBy: { createdAt: "desc" }, take: 1 } },
+      include: { messages: { orderBy: { createdAt: "desc" }, take: 1 }, call: { select: { status: true } } },
     }),
   ]);
   const conversations = [...open, ...closed]
@@ -36,6 +38,7 @@ export async function GET(request: Request) {
       id: c.id,
       channel: c.channel,
       contact: c.channel === "WEBCHAT" ? "Web chat visitor" : c.contact,
+      onCall: !!c.call && c.call.status !== "ENDED",
       contactName: c.contactName,
       intent: c.intent,
       status: c.status,

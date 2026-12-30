@@ -27,7 +27,7 @@ export default async function GatewayPage() {
           name="Gateway"
           isAdmin={user.role === "ADMIN"}
           points={[
-            "Answers calls, texts and web chat at any hour, from information you write.",
+            "Answers texts and web chat at any hour, from information you write. It answers the phone too, if you choose to let it.",
             "Takes down every enquiry and message, and lists them for your team to follow up.",
             "Puts people through to your team whenever they ask. Anyone who may be in danger is told to call 999 and your team is alerted.",
           ]}

@@ -20,13 +20,11 @@ const RATE_LIMIT = 30;
 
 export interface Incoming {
   installation: Installation;
-  channel: GatewayChannel;
+  channel: Exclude<GatewayChannel, "VOICE">;
   /** Phone number, or web chat visitor key. */
   contact: string;
   text: string;
   contactName?: string;
-  /** Voice calls keep one conversation per call. */
-  conversationId?: string;
 }
 
 export interface Outcome {
@@ -37,23 +35,17 @@ export interface Outcome {
 
 async function openConversation(input: Incoming): Promise<GatewayConversation> {
   const { installation, channel, contact } = input;
-  if (input.conversationId) {
-    const existing = await prisma.gatewayConversation.findFirst({ where: { id: input.conversationId, installationId: installation.id } });
-    if (existing) return existing;
-  }
-  if (channel !== "VOICE") {
-    const recent = await prisma.gatewayConversation.findFirst({
-      where: {
-        installationId: installation.id,
-        channel,
-        contact,
-        status: { not: "CLOSED" },
-        lastMessageAt: { gt: new Date(Date.now() - IDLE_HOURS * 3600_000) },
-      },
-      orderBy: { lastMessageAt: "desc" },
-    });
-    if (recent) return recent;
-  }
+  const recent = await prisma.gatewayConversation.findFirst({
+    where: {
+      installationId: installation.id,
+      channel,
+      contact,
+      status: { not: "CLOSED" },
+      lastMessageAt: { gt: new Date(Date.now() - IDLE_HOURS * 3600_000) },
+    },
+    orderBy: { lastMessageAt: "desc" },
+  });
+  if (recent) return recent;
   const caller = channel === "WEBCHAT" ? null : await findCaller(installation.id, normalisePhone(contact));
   return prisma.gatewayConversation.create({
     data: {
@@ -66,7 +58,7 @@ async function openConversation(input: Incoming): Promise<GatewayConversation> {
   });
 }
 
-async function addMessage(conversationId: string, sender: "CONTACT" | "AGENT" | "STAFF" | "SYSTEM", body: string, staffName?: string) {
+export async function addMessage(conversationId: string, sender: "CONTACT" | "AGENT" | "STAFF" | "SYSTEM", body: string, staffName?: string) {
   await prisma.gatewayMessage.create({ data: { conversationId, sender, body: body.slice(0, 4000), staffName } });
   await prisma.gatewayConversation.update({ where: { id: conversationId }, data: { lastMessageAt: new Date() } });
 }
@@ -75,7 +67,7 @@ function who(c: GatewayConversation) {
   return { conversationId: c.id, channel: c.channel.toLowerCase(), contact: c.contact, contactName: c.contactName, personId: c.personId };
 }
 
-async function handOver(c: GatewayConversation, reason: string, urgent: boolean, said?: string) {
+export async function handOver(c: GatewayConversation, reason: string, urgent: boolean, said?: string) {
   alertTeam(c, { kind: urgent ? "emergency" : "handover", name: c.contactName, headline: reason, details: said });
   await prisma.gatewayConversation.update({
     where: { id: c.id },
@@ -101,7 +93,7 @@ export async function closeConversation(c: GatewayConversation, summary: string 
   });
 }
 
-function toolRunner(c: GatewayConversation, state: { close?: string }): ToolRunner {
+export function toolRunner(c: GatewayConversation, state: { close?: string }): ToolRunner {
   return async (name, input) => {
     switch (name) {
       case "take_enquiry": {
@@ -159,9 +151,8 @@ function toolRunner(c: GatewayConversation, state: { close?: string }): ToolRunn
   };
 }
 
-/** Without an AI key, Gateway still takes every message and passes it to the team. */
-async function ruleTurn(c: GatewayConversation, text: string, serviceName: string): Promise<string> {
-  const name = c.contactName?.split(" ")[0];
+/** Someone's words, passed to the team as they said them. */
+export async function passOn(c: GatewayConversation, text: string): Promise<void> {
   await prisma.gatewayConversation.update({ where: { id: c.id }, data: { intent: "MESSAGE", summary: "Message", followUp: true, followUpDoneAt: null } });
   alertTeam(c, { kind: "message", name: c.contactName, headline: "For the team", details: text.slice(0, 800) });
   await emitEvent(c.installationId, "gateway.message.left", {
@@ -171,11 +162,17 @@ async function ruleTurn(c: GatewayConversation, text: string, serviceName: strin
     forWhom: null,
     message: text.slice(0, 800),
   });
+}
+
+/** Without an AI key, Gateway still takes every message and passes it to the team. */
+async function ruleTurn(c: GatewayConversation, text: string, serviceName: string): Promise<string> {
+  const name = c.contactName?.split(" ")[0];
+  await passOn(c, text);
   await handOver(c, "New message", false);
   return `${name ? `Thanks ${name}. ` : "Thanks for your message. "}I've passed it to the ${serviceName} team and someone will reply shortly.`;
 }
 
-/** A message arrives from a person on any channel. */
+/** A text or web chat message arrives. Phone calls are in calls.ts and live/. */
 export async function receiveMessage(input: Incoming): Promise<Outcome> {
   const text = input.text.trim().slice(0, 2000);
   const settings = readGatewaySettings(input.installation.settings);
@@ -200,9 +197,9 @@ export async function receiveMessage(input: Incoming): Promise<Outcome> {
     conversation = await prisma.gatewayConversation.update({ where: { id: conversation.id }, data: { status: "WITH_AI" } });
   }
 
-  // An AI reply to a text or web chat is paid for from the Allowance (a call is paid by the minute).
+  // An AI reply is paid for from the Allowance.
   // With no credits left the message waits for the team, who are alerted.
-  if (input.channel !== "VOICE" && aiAvailable()) {
+  if (aiAvailable()) {
     const org = await prisma.organization.findUniqueOrThrow({ where: { id: input.installation.organizationId }, select: { id: true, name: true } });
     const paid = await chargeAllowance(org, "chat_turn");
     if (!paid.ok) {
@@ -248,11 +245,18 @@ async function owned(installationId: string, conversationId: string) {
   return c;
 }
 
+/** While someone is on the phone, only the call itself changes the conversation. */
+async function notMidCall(conversationId: string) {
+  const on = await prisma.gatewayCall.count({ where: { conversationId, status: { not: "ENDED" } } });
+  if (on) throw new GatewayError("This call is still going on. You can take it from here once it ends.");
+}
+
 /** A member of staff answers. Texts and calls get an SMS; web chat sees it on its next refresh. */
 export async function staffReply(installation: Installation, conversationId: string, staffName: string, text: string) {
   const c = await owned(installation.id, conversationId);
   const body = text.trim().slice(0, 1500);
   if (!body) throw new GatewayError("Write a reply first.");
+  await notMidCall(c.id);
   if (c.channel !== "WEBCHAT") {
     const creds = await twilioCredentials(readGatewaySettings(installation.settings));
     if (!creds) throw new GatewayError("Gateway has no number yet, so it can't reply by text. See Gateway's number in the Elements console.");
@@ -272,6 +276,7 @@ export async function staffReply(installation: Installation, conversationId: str
 export async function takeOver(installation: Installation, conversationId: string, staffName: string) {
   const c = await owned(installation.id, conversationId);
   if (c.status === "CLOSED") throw new GatewayError("This conversation is closed.");
+  await notMidCall(c.id);
   await prisma.gatewayConversation.update({ where: { id: c.id }, data: { status: "WITH_PERSON", staffName } });
   await addMessage(c.id, "SYSTEM", `${staffName} took over`);
 }
@@ -286,6 +291,7 @@ export async function handBack(installation: Installation, conversationId: strin
 export async function staffClose(installation: Installation, conversationId: string, staffName: string, summary?: string) {
   const c = await owned(installation.id, conversationId);
   if (c.status === "CLOSED") return;
+  await notMidCall(c.id);
   await addMessage(c.id, "SYSTEM", `${staffName} closed the conversation`);
   await closeConversation(c, summary?.trim() || null, staffName);
 }

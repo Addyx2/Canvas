@@ -11,6 +11,12 @@ export const gatewaySettingsSchema = z.object({
   about: z.string().trim().max(4000).default(""),
   /** Who to put a call through to when a person is needed. E.164. */
   onCallPhone: z.string().trim().max(20).default(""),
+  /**
+   * Who answers the phone. Starts as the office: AI only talks to callers once
+   * an admin says so. office: only the office. missed: Gateway, when the office
+   * doesn't answer. gateway: Gateway first.
+   */
+  calls: z.enum(["office", "missed", "gateway"]).default("office").catch("office"),
   webchat: z.boolean().default(true),
   /** Who is emailed about new enquiries, messages and handovers, comma separated. Empty: everyone on the team (on its own) or no one (inside another system, which gets events instead). */
   alertEmails: z.string().trim().max(600).default(""),
