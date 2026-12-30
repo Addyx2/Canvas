@@ -10,21 +10,16 @@ import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { parseAlertEmails } from "@/lib/gateway/alerts";
 import { normalisePhone } from "@/lib/gateway/directory";
-import { gatewaySettingsSchema, readGatewaySettings, twilioCredentials } from "@/lib/gateway/settings";
+import { gatewaySettingsSchema, readGatewaySettings } from "@/lib/gateway/settings";
 import { allowanceCheckout } from "@/lib/allowance";
 import { provisionGatewayNumber } from "@/lib/gateway/number";
-import { connectNumber } from "@/lib/gateway/twilio";
 import { GEM_CATEGORIES } from "@/lib/peak/gems";
 import { peakSettingsSchema } from "@/lib/peak/settings";
-import { seal } from "@/lib/seal";
 import { appUrl } from "@/lib/utils";
 
 export interface FormState {
   ok?: boolean;
   error?: string;
-  /** Saved, with something to report (e.g. the Twilio number was connected, or couldn't be). */
-  note?: string;
-  noteOk?: boolean;
 }
 
 async function ownedInstallation(organizationId: string, id: string, moduleKey: string) {
@@ -45,15 +40,7 @@ export async function saveGatewaySettingsAction(_prev: FormState, formData: Form
   const onCallRaw = String(formData.get("onCallPhone") ?? "").trim();
   const onCall = onCallRaw ? normalisePhone(onCallRaw) : "";
   if (onCall === null) return { error: "Enter the on-call number in full, e.g. 07700 900123 or +447700900123." };
-  const numberRaw = String(formData.get("phoneNumber") ?? "").trim();
-  const phoneNumber = numberRaw ? normalisePhone(numberRaw) : "";
-  if (phoneNumber === null) return { error: "Enter your Twilio number in full, e.g. +441234567890." };
-  const accountSid = String(formData.get("accountSid") ?? "").trim();
-  if (accountSid && !/^AC[0-9a-f]{32}$/i.test(accountSid)) return { error: "A Twilio Account SID starts with AC and has 34 characters." };
   if (formData.get("calls") !== "gateway" && !onCall && formData.get("calls") !== current.calls) return { error: "Add the office's phone number, so there's somewhere for calls to ring." };
-  const newToken = String(formData.get("authToken") ?? "").trim();
-  if (newToken && !/^[0-9a-f]{32}$/i.test(newToken)) return { error: "A Twilio auth token has 32 letters and numbers." };
-
   const alertRaw = String(formData.get("alertEmails") ?? "").trim();
   const alertEmails = parseAlertEmails(alertRaw);
   if (alertRaw && alertEmails.length === 0) return { error: "Enter alert emails separated by commas, e.g. office@example.co.uk, manager@example.co.uk." };
@@ -66,22 +53,14 @@ export async function saveGatewaySettingsAction(_prev: FormState, formData: Form
     onCallPhone: onCall,
     calls: String(formData.get("calls") ?? current.calls),
     webchat: formData.get("webchat") === "on",
-    twilio: {
-      accountSid,
-      authTokenSealed: newToken ? await seal(newToken) : formData.get("clearToken") === "on" ? "" : current.twilio.authTokenSealed,
-      phoneNumber,
-    },
     // The number Elements bought stays with the installation whatever else changes.
     number: current.number,
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the details" };
   await prisma.installation.update({ where: { id: installation.id }, data: { settings: merged(installation.settings, "gateway", parsed.data) } });
-  await recordAudit(user, { action: "gateway.settings", summary: `Updated Gateway settings for ${installation.tenantName}${newToken ? " (new Twilio token)" : ""}` });
+  await recordAudit(user, { action: "gateway.settings", summary: `Updated Gateway settings for ${installation.tenantName}` });
   revalidatePath(`/installations/${installation.id}`);
-  const creds = await twilioCredentials(parsed.data);
-  if (!creds || creds.aultrum) return { ok: true };
-  const connected = await connectNumber(creds, { voice: appUrl(`/api/gateway/${installation.id}/voice`), sms: appUrl(`/api/gateway/${installation.id}/sms`) });
-  return { ok: true, note: connected.message, noteOk: connected.ok };
+  return { ok: true };
 }
 
 export async function savePeakSettingsAction(_prev: FormState, formData: FormData): Promise<FormState> {

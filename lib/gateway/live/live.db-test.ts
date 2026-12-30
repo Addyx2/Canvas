@@ -175,7 +175,7 @@ const heard = (session: string, delta: string, who: "input" | "output" = "input"
 const ask = (session: string, id: string) => say(session, { type: "session.delegation.created", delegation: { id, target: "client" } });
 const bye = async (session: string) => { say(session, { type: "session.closed", reason: "remote_hangup" }); await settle(); };
 const step = async (id: string, s: CallStep, form: Record<string, string> = {}) => (await callStep(await load(id), s, form, later)).text();
-const creds = { accountSid: "AC", authToken: "x", phoneNumber: LINE, aultrum: false };
+const creds = { accountSid: "AC", authToken: "x", phoneNumber: LINE };
 const ring = async (from: string) => (await incomingCall(await prisma.installation.findUniqueOrThrow({ where: { id: installationId } }), creds, { From: from, CallSid: `CA${++n}` }, later)).text();
 const callId = (xml: string) => /x-call=(\w+)/.exec(xml)?.[1] ?? /[?]c=(\w+)/.exec(xml)?.[1] ?? "";
 const arrives = (id: string, session: string, startedAt = Date.now()) => incoming({ type: "live.transport.incoming", data: { session_id: session, sip_headers: [{ name: "X-Call", value: id }] } }, startedAt, later);

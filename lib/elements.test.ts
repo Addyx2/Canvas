@@ -66,5 +66,8 @@ test("settings fall back to safe defaults", () => {
   assert.equal(readPeakSettings(null).pointValuePence, 1);
   assert.equal(readPeakSettings({ peak: { shift: -5 } }).shift, 10);
   assert.equal(readGatewaySettings({}).webchat, true);
-  assert.equal(readGatewaySettings({ gateway: { twilio: { accountSid: "AC1" } } }).twilio.phoneNumber, "");
+  // Details saved before the own-Twilio option was removed are ignored, and the rest is kept.
+  const old = readGatewaySettings({ gateway: { serviceName: "Brightwater", twilio: { accountSid: "AC1" } } });
+  assert.equal(old.serviceName, "Brightwater");
+  assert.ok(!("twilio" in old));
 });

@@ -13,13 +13,13 @@ export async function activeGateway(id: string): Promise<Installation | null> {
 }
 
 /**
- * Check a Twilio webhook really came from Twilio, using the installation's
- * own auth token and the public URL Twilio was given.
+ * Check a Twilio webhook really came from Twilio, using Aultrum's
+ * auth token and the public URL Twilio was given.
  */
 export async function verifiedTwilio(request: Request, id: string): Promise<{ installation: Installation; params: Record<string, string>; creds: TwilioCredentials } | null> {
   const installation = await activeGateway(id);
   if (!installation) return null;
-  const creds = await twilioCredentials(readGatewaySettings(installation.settings));
+  const creds = twilioCredentials(readGatewaySettings(installation.settings));
   if (!creds) return null;
   const params = await readTwilioForm(request);
   const url = new URL(request.url);

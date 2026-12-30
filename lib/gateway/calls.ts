@@ -63,7 +63,7 @@ export async function incomingCall(installation: Installation, creds: TwilioCred
   const settings = readGatewaySettings(installation.settings);
   const service = serviceNameOf(settings, installation.tenantName);
   const person = await findCaller(installation.id, phone);
-  if (creds.aultrum) await chargeNumberThisMonth(installation);
+  await chargeNumberThisMonth(installation);
   const who = { installationId: installation.id, channel: "VOICE" as const, contact: phone ?? WITHHELD, contactName: person?.name ?? null, personId: person?.personId ?? null };
 
   // Calls are paid by the minute from the Allowance; with no credits, the call is noted for the team to return.

@@ -258,15 +258,13 @@ export async function staffReply(installation: Installation, conversationId: str
   if (!body) throw new GatewayError("Write a reply first.");
   await notMidCall(c.id);
   if (c.channel !== "WEBCHAT") {
-    const creds = await twilioCredentials(readGatewaySettings(installation.settings));
+    const creds = twilioCredentials(readGatewaySettings(installation.settings));
     if (!creds) throw new GatewayError("Gateway has no number yet, so it can't reply by text. See Gateway's number in the Elements console.");
     const to = normalisePhone(c.contact);
     if (!to) throw new GatewayError("This caller's number can't receive texts.");
-    if (creds.aultrum) {
-      const org = await prisma.organization.findUniqueOrThrow({ where: { id: installation.organizationId }, select: { id: true, name: true } });
-      const paid = await chargeAllowance(org, "sms_out", textParts(body));
-      if (!paid.ok) throw new GatewayError(`${paid.message} Reply by phone or email instead.`);
-    }
+    const org = await prisma.organization.findUniqueOrThrow({ where: { id: installation.organizationId }, select: { id: true, name: true } });
+    const paid = await chargeAllowance(org, "sms_out", textParts(body));
+    if (!paid.ok) throw new GatewayError(`${paid.message} Reply by phone or email instead.`);
     await sendSms(creds, to, body);
   }
   await addMessage(c.id, "STAFF", body, staffName);

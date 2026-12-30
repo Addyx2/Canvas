@@ -99,18 +99,16 @@ export async function sendAlert(c: GatewayConversation, alert: Alert): Promise<v
 
   if (urgent && settings.urgentSms) {
     const to = settings.onCallPhone ? normalisePhone(settings.onCallPhone) : null;
-    const creds = await twilioCredentials(settings);
+    const creds = twilioCredentials(settings);
     if (to && creds) {
       const said = (alert.details ?? alert.headline).slice(0, 200);
       // Never held back for credits: a possible emergency always reaches the on-call phone. It's still recorded against the Allowance.
       const message = `Gateway, ${serviceName}: possible emergency from ${contactLabel(c)}. "${said}" Open ${inbox}`;
       await sendSms(creds, to, message).catch((error) => console.error("urgent text not sent", error));
-      if (creds.aultrum) {
-        const { chargeAllowance, textParts } = await import("../allowance");
-        const inst = await prisma.installation.findUnique({ where: { id: c.installationId }, select: { organization: { select: { id: true, name: true } } } });
-        const org = inst?.organization;
-        if (org) await chargeAllowance(org, "sms_out", textParts(message)).catch(() => undefined);
-      }
+      const { chargeAllowance, textParts } = await import("../allowance");
+      const inst = await prisma.installation.findUnique({ where: { id: c.installationId }, select: { organization: { select: { id: true, name: true } } } });
+      const org = inst?.organization;
+      if (org) await chargeAllowance(org, "sms_out", textParts(message)).catch(() => undefined);
     }
   }
 }

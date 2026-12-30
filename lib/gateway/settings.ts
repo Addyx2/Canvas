@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { unseal } from "../seal";
-
 // How one installation of Gateway answers. Stored in Installation.settings.gateway.
 
 export const gatewaySettingsSchema = z.object({
@@ -22,15 +20,7 @@ export const gatewaySettingsSchema = z.object({
   alertEmails: z.string().trim().max(600).default(""),
   /** Text the on-call number when someone may be in danger. */
   urgentSms: z.boolean().default(true),
-  twilio: z
-    .object({
-      accountSid: z.string().trim().max(64).default(""),
-      /** Sealed with lib/seal; never sent back to the browser. */
-      authTokenSealed: z.string().max(512).default(""),
-      phoneNumber: z.string().trim().max(20).default(""),
-    })
-    .default({}),
-  /** A UK number Elements bought for this installation on Aultrum's Twilio account, when it doesn't use its own. */
+  /** A UK number Elements bought for this installation on Aultrum's Twilio account. */
   number: z
     .object({
       phoneNumber: z.string().default(""),
@@ -61,8 +51,6 @@ export interface TwilioCredentials {
   accountSid: string;
   authToken: string;
   phoneNumber: string;
-  /** On Aultrum's account (a number Elements bought), rather than the customer's own Twilio. */
-  aultrum: boolean;
   /** Aultrum's Twilio API key, used for requests to Twilio when set (the auth token still checks incoming calls and texts). */
   apiKeySid?: string;
   apiKeySecret?: string;
@@ -83,14 +71,9 @@ export function aultrumTwilio(): { accountSid: string; authToken: string; apiKey
   return apiKeySid && apiKeySecret ? { accountSid, authToken, apiKeySid, apiKeySecret } : { accountSid, authToken };
 }
 
-export const usesOwnTwilio = (settings: GatewaySettings) => Boolean(settings.twilio.accountSid && settings.twilio.authTokenSealed && settings.twilio.phoneNumber);
-
-/** The customer's own Twilio if they connected one; otherwise the number Elements bought on Aultrum's account. */
-export async function twilioCredentials(settings: GatewaySettings): Promise<TwilioCredentials | null> {
-  const { accountSid, authTokenSealed, phoneNumber } = settings.twilio;
-  const authToken = await unseal(authTokenSealed);
-  if (accountSid && authToken && phoneNumber) return { accountSid, authToken, phoneNumber, aultrum: false };
+/** The number Elements bought for this Gateway, on Aultrum's account. */
+export function twilioCredentials(settings: GatewaySettings): TwilioCredentials | null {
   const account = aultrumTwilio();
-  if (account && settings.number.status === "active" && settings.number.phoneNumber) return { ...account, phoneNumber: settings.number.phoneNumber, aultrum: true };
-  return null;
+  if (!account || settings.number.status !== "active" || !settings.number.phoneNumber) return null;
+  return { ...account, phoneNumber: settings.number.phoneNumber };
 }

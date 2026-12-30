@@ -82,29 +82,19 @@ function GatewaySettings({ installation, standalone, isAdmin }: { installation: 
             alertEmails={s.alertEmails}
             urgentSms={s.urgentSms}
             standalone={standalone}
-            accountSid={s.twilio.accountSid}
-            phoneNumber={s.twilio.phoneNumber}
-            hasToken={Boolean(s.twilio.authTokenSealed)}
           />
         ) : (
           <p className="text-sm text-slate-500">Only admins can change Gateway&apos;s settings.</p>
         )}
       </Card>
-      <Card className="space-y-4 p-5">
-        <h2 className="font-display text-lg font-semibold">Connect your channels</h2>
-        <p className="text-sm text-slate-600">Gateway&apos;s own number is connected for you. If you use your own Twilio instead, saving its details above connects it automatically; or set these as the number&apos;s webhooks in Twilio (HTTP POST).</p>
-        <div className="grid gap-4 md:grid-cols-2">
-          <Copy label="A message comes in" value={appUrl(`/api/gateway/${installation.id}/sms`)} />
-          <Copy label="A call comes in" value={appUrl(`/api/gateway/${installation.id}/voice`)} />
-        </div>
-        {s.webchat ? (
-          <>
-            <p className="pt-2 text-sm text-slate-600">To add a chat button to your website, paste this just before <code>&lt;/body&gt;</code>, or ask whoever runs your website to. <a className="font-medium text-brand-700" href={chatUrl} target="_blank" rel="noreferrer">Open the chat</a> to try it first.</p>
-            <Copy label="Chat button" value={`<script src="${appUrl("/gateway-chat.js")}" data-gateway="${installation.id}" async></script>`} />
-            <Copy label="Or show the chat inside a page" value={`<iframe src="${chatUrl}" title="Chat with us" style="width:100%;max-width:400px;height:560px;border:1px solid #e2e8f0;border-radius:12px"></iframe>`} />
-          </>
-        ) : null}
-      </Card>
+      {s.webchat ? (
+        <Card className="space-y-4 p-5">
+          <h2 className="font-display text-lg font-semibold">Web chat</h2>
+          <p className="text-sm text-slate-600">To add a chat button to your website, paste this just before <code>&lt;/body&gt;</code>, or ask whoever runs your website to. <a className="font-medium text-brand-700" href={chatUrl} target="_blank" rel="noreferrer">Open the chat</a> to try it first.</p>
+          <Copy label="Chat button" value={`<script src="${appUrl("/gateway-chat.js")}" data-gateway="${installation.id}" async></script>`} />
+          <Copy label="Or show the chat inside a page" value={`<iframe src="${chatUrl}" title="Chat with us" style="width:100%;max-width:400px;height:560px;border:1px solid #e2e8f0;border-radius:12px"></iframe>`} />
+        </Card>
+      ) : null}
     </>
   );
 }

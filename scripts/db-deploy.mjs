@@ -31,6 +31,16 @@ const [{ migrations, tables }] = await db.$queryRaw`
 const done = migrations ? await db.$queryRaw`SELECT 1 FROM "_prisma_migrations" WHERE migration_name = ${baseline} AND finished_at IS NOT NULL` : [];
 // A migration that failed part-way stops every later deploy until it's resolved.
 const failed = migrations ? await db.$queryRaw`SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NULL AND rolled_back_at IS NULL` : [];
+// One-off, read-only: the own-Twilio option is being removed, so stop if anyone uses it.
+if (tables > 0) {
+  const [{ own }] = await db.$queryRaw`
+    SELECT count(*)::int AS own FROM "Installation"
+    WHERE COALESCE(settings->'gateway'->'twilio'->>'accountSid', '') <> ''
+       OR COALESCE(settings->'gateway'->'twilio'->>'authTokenSealed', '') <> ''
+       OR COALESCE(settings->'gateway'->'twilio'->>'phoneNumber', '') <> ''`;
+  console.log(`OWN-TWILIO-CHECK: ${own} saved`);
+  if (own > 0) process.exit(1);
+}
 await db.$disconnect();
 
 if (tables > 0 && done.length === 0) {

@@ -121,6 +121,12 @@ test("with no credits, a text gets no AI and no reply, and waits for the team", 
   delete process.env.ANTHROPIC_API_KEY;
 });
 
+test("with no credits, someone who may be in danger is still told to call 999", async () => {
+  refuse = true;
+  const res = await smsRoute(twilioPost(`/api/gateway/${installationId}/sms`, { From: "+447700900445", Body: "Mum has collapsed", MessageSid: "SMbill3", AccountSid: process.env.TWILIO_ACCOUNT_SID! }), params());
+  assert.match(await res.text(), /<Message>[^<]*999/);
+});
+
 test("with no credits, a call is told the team will call back, and noted as a missed call", async () => {
   refuse = true;
   const res = await voiceRoute(twilioPost(`/api/gateway/${installationId}/voice`, { From: "+447700900555", CallSid: "CAbill1", AccountSid: process.env.TWILIO_ACCOUNT_SID! }), params());

@@ -3,13 +3,12 @@ import type { Installation, Prisma } from "@prisma/client";
 import { chargeAllowance } from "../allowance";
 import { prisma } from "../db";
 import { appUrl } from "../utils";
-import { aultrumTwilio, readGatewaySettings, usesOwnTwilio, type GatewaySettings } from "./settings";
+import { aultrumTwilio, readGatewaySettings, type GatewaySettings } from "./settings";
 import { buyUkMobile, ukMobileBundle } from "./twilio";
 
 // Each Gateway gets a UK mobile number of its own, bought by Elements on
-// Aultrum's Twilio account with its calls and texts already pointed here,
-// unless the customer connected their own Twilio. The number is paid for
-// from the organisation's Allowance each month.
+// Aultrum's Twilio account with its calls and texts already pointed here. The
+// number is paid for from the organisation's Allowance each month.
 
 const month = (now = new Date()) => now.toISOString().slice(0, 7);
 
@@ -31,7 +30,6 @@ const orgOf = async (installation: Installation) => {
 export async function provisionGatewayNumber(installationId: string): Promise<{ ok: true; number: string } | { ok: false; error: string }> {
   const installation = await prisma.installation.findUniqueOrThrow({ where: { id: installationId } });
   const settings = readGatewaySettings(installation.settings);
-  if (usesOwnTwilio(settings)) return { ok: false, error: "This Gateway uses its own Twilio number." };
   if (settings.number.status === "active" && settings.number.phoneNumber) return { ok: true, number: settings.number.phoneNumber };
   const account = aultrumTwilio();
   if (!account) {
@@ -65,14 +63,14 @@ export async function provisionGatewayNumber(installationId: string): Promise<{ 
 /** Takes the number's monthly charge once a month, the first time it's used that month. */
 export async function chargeNumberThisMonth(installation: Installation, now = new Date()): Promise<void> {
   const settings = readGatewaySettings(installation.settings);
-  if (usesOwnTwilio(settings) || settings.number.status !== "active" || settings.number.chargedMonth === month(now)) return;
+  if (settings.number.status !== "active" || settings.number.chargedMonth === month(now)) return;
   await saveNumber(installation, { chargedMonth: month(now) });
   await chargeAllowance(await orgOf(installation), "number_month", 1, `number:${settings.number.numberSid}:${month(now)}`);
 }
 
 /** A Gateway waiting for a number tries again by itself, at most once an hour. */
 export function shouldRetryNumber(settings: GatewaySettings, now = Date.now()): boolean {
-  if (usesOwnTwilio(settings) || settings.number.status === "active") return false;
+  if (settings.number.status === "active") return false;
   return !settings.number.triedAt || now - Date.parse(settings.number.triedAt) > 3_600_000;
 }
 

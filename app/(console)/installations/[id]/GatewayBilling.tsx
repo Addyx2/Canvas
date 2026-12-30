@@ -4,7 +4,7 @@ import { Badge, Card } from "@/components/ui";
 import { allowanceView } from "@/lib/allowance";
 import { prisma } from "@/lib/db";
 import { provisionGatewayNumber, shouldRetryNumber } from "@/lib/gateway/number";
-import { aultrumTwilio, readGatewaySettings, usesOwnTwilio } from "@/lib/gateway/settings";
+import { aultrumTwilio, readGatewaySettings } from "@/lib/gateway/settings";
 
 import { allowanceCheckoutAction, getGatewayNumberAction } from "./actions";
 
@@ -14,9 +14,8 @@ const subtle = "rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibo
 /** Gateway's own number and the organisation's Allowance, at the top of its settings. */
 export async function GatewayBilling({ installation, organizationId, isAdmin, paid, allowanceError }: { installation: { id: string; settings: unknown }; organizationId: string; isAdmin: boolean; paid?: string; allowanceError?: string }) {
   const s = readGatewaySettings(installation.settings);
-  const own = usesOwnTwilio(s);
   // A Gateway without a number gets one by itself (and retries at most once an hour).
-  if (!own && aultrumTwilio() && shouldRetryNumber(s)) after(() => provisionGatewayNumber(installation.id).then(() => undefined));
+  if (aultrumTwilio() && shouldRetryNumber(s)) after(() => provisionGatewayNumber(installation.id).then(() => undefined));
   const org = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { id: true, name: true } });
   const allowance = await allowanceView(org);
   const shown = s.number.phoneNumber.startsWith("+44") && s.number.phoneNumber.length === 13 ? `0${s.number.phoneNumber.slice(3, 7)} ${s.number.phoneNumber.slice(7)}` : s.number.phoneNumber;
@@ -25,9 +24,7 @@ export async function GatewayBilling({ installation, organizationId, isAdmin, pa
     <div className="grid gap-6 lg:grid-cols-2">
       <Card className="space-y-3 p-5">
         <h2 className="font-display text-lg font-semibold">Gateway&apos;s number</h2>
-        {own ? (
-          <p className="text-sm text-slate-600">Gateway answers your own Twilio number, {s.twilio.phoneNumber}. Clear your Twilio details below to have Aultrum give it a number instead.</p>
-        ) : s.number.status === "active" ? (
+        {s.number.status === "active" ? (
           <>
             <p className="font-display text-2xl font-bold tracking-tight text-slate-900">{shown}</p>
             <p className="text-sm text-slate-600">Calls and texts to this number are answered by Gateway. Put it on your website and letters.</p>
