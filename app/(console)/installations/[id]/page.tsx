@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { aiAvailable } from "@/lib/gateway/agent";
+import { aiAvailable } from "@/lib/gateway/claude";
 import { liveReady } from "@/lib/gateway/live/openai";
 import { readGatewaySettings } from "@/lib/gateway/settings";
 import { findModule } from "@/lib/modules";

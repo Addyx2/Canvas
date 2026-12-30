@@ -4,7 +4,8 @@ import type { GatewayChannel, GatewayConversation, Installation, Prisma } from "
 import { chargeAllowance, textParts } from "../allowance";
 import { prisma } from "../db";
 import { emitEvent } from "../webhooks";
-import { aiAvailable, runAgentTurn, type ToolRunner } from "./agent";
+import { runAgentTurn, type ToolRunner } from "./agent";
+import { aiAvailable } from "./claude";
 import { alertTeam } from "./alerts";
 import { findCaller, normalisePhone } from "./directory";
 import { EMERGENCY_REPLY, looksLikeEmergency } from "./emergency";

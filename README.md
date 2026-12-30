@@ -56,6 +56,19 @@ npm run dev -- -p 3200
   minute, texts, AI replies, the number monthly). Nothing is charged until
   Stripe is set up there.
 
+### Claude
+
+Gateway answers with Claude Sonnet 5.6 (`lib/gateway/claude.ts`):
+
+- `AI_GATEWAY_API_KEY`: through Vercel's AI Gateway, the same key as Flowstate.
+  Every request says that nothing may be kept or trained on, and that only
+  companies based in the UK, US, France, Germany or the Netherlands may answer.
+- `ANTHROPIC_API_KEY`: Anthropic direct. The backup when both are set; works
+  alone too.
+
+With neither, Gateway passes every message to the team. Name Vercel's AI
+Gateway and the companies behind it in the privacy notice before adding its key.
+
 ### Gateway on the phone
 
 Calls ring the office until an admin lets Gateway answer (Gateway's settings,
@@ -73,7 +86,7 @@ webhook in its settings for `live.transport.incoming` to
 `https://canvas.aultrum.co.uk/api/webhooks/openai`. Then set:
 
 - `OPENAI_API_KEY`, `OPENAI_PROJECT_ID`, `OPENAI_WEBHOOK_SECRET`, and
-  `ANTHROPIC_API_KEY` for the look-ups. Without all four, calls ring the office.
+  Claude for the look-ups (below). Without all of these, calls ring the office.
 - Optional: `OPENAI_LIVE_MODEL` (`gpt-live-1.2`), `OPENAI_LIVE_VOICE` (`marin`),
   `GATEWAY_CALLS_PER_DAY` (50 calls with Gateway for one organisation in a day).
 

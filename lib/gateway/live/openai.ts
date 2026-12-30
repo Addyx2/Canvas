@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-import { aiAvailable } from "../agent";
+import { aiAvailable } from "../claude";
 
 // OpenAI's voice on a phone call (GPT-Live). The phone network rings OpenAI
 // for us; OpenAI asks this app whether to answer (its webhook), then carries
